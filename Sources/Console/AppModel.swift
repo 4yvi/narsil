@@ -16,6 +16,10 @@ final class AppModel {
             holdAwake()
         }
     }
+    /// Chosen in the View menu. Remembered between launches.
+    var appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance") }
+    }
     private(set) var exited: Set<UUID> = []
     private var titles: [UUID: String] = [:]
     private(set) var usage: [Agent: [Usage.Limit]] = [:]

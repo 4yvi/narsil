@@ -75,6 +75,27 @@ enum Theme {
     static let cardRadius: CGFloat = 20
 }
 
+/// Light, dark, or whatever macOS is set to.
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var title: String {
+        switch self {
+        case .system: "Match System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+    /// Nil leaves the choice to macOS.
+    var system: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 extension SessionStatus {
     var title: String {
         switch self {

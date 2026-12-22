@@ -47,6 +47,7 @@ struct ConsoleApp: App {
                 .preferredColorScheme(model.demo?.scene == .statuses ? .dark : nil)
                 .frame(minWidth: 820, minHeight: 500)
                 .onAppear { delegate.model = model }
+                .onChange(of: model.appearance, initial: true) { NSApp.appearance = model.appearance.system }
         }
         .defaultSize(width: 1240, height: 800)
         .windowStyle(.hiddenTitleBar)
@@ -63,6 +64,13 @@ struct ConsoleApp: App {
             }
             // Its "Close" would take ⌘W from the tabs.
             CommandGroup(replacing: .saveItem) {}
+            CommandGroup(before: .toolbar) {
+                @Bindable var model = model
+                Picker("Appearance", selection: $model.appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Divider()
+            }
             CommandMenu("Tabs") {
                 ForEach(1...9, id: \.self) { number in
                     Button("Tab \(number)") { model.selectTab(at: number - 1) }
