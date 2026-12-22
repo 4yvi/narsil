@@ -91,6 +91,9 @@ struct TabItem: View {
         .padding(.horizontal, 12)
         .frame(height: 30)
         .background(Theme.tabFill(model.appearance.look(in: colorScheme), isSelected: isSelected), in: .capsule)
+        .overlay {
+            if isSelected, model.appearance == .clear { Capsule().strokeBorder(.white.opacity(0.3)) }
+        }
         .hoverHighlight(cornerRadius: 15)
     }
 }

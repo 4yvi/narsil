@@ -80,7 +80,8 @@ enum Theme {
         switch look {
         case .light: .white.opacity(isSelected ? 1 : 0.78)
         case .dark: .white.opacity(isSelected ? 0.12 : 0.04)
-        case .clear: SwiftUI.Color(white: isSelected ? 0.22 : 0.07, opacity: isSelected ? 0.95 : 0.80)
+        // The black of the terminal; an edge marks the selected tab.
+        case .clear: SwiftUI.Color(nsColor: darkTerminal.background)
         }
     }
     static let cardFill = adaptive(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.04))
