@@ -23,6 +23,7 @@ struct TabBar: View {
                 HStack(spacing: 8) {
                     FolderButtons(project: project)
                     KeepAwakeButton()
+                    KeepScreenOnButton()
                 }
                 .buttonStyle(.glass)
             }
@@ -39,21 +40,42 @@ struct TabBar: View {
     }
 }
 
-/// Lit while the switch is on.
 struct KeepAwakeButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let isOn = model.keepsAwake
-        Button("Keep Mac awake while agents work", systemImage: isOn ? "cup.and.saucer.fill" : "cup.and.saucer") {
-            model.keepsAwake.toggle()
-        }
-        .labelStyle(.iconOnly)
-        .foregroundStyle(isOn ? Theme.claude : Color.secondary)
-        .frame(width: 22, height: 22)
-        .contentShape(.rect)
-        .help(isOn ? "The Mac will not sleep while an agent works" : "Keep the Mac awake while agents work")
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        @Bindable var model = model
+        SwitchButton(title: "Keep Mac awake while agents work", symbol: "cup.and.saucer", isOn: $model.keepsAwake,
+                     state: "The Mac will not sleep while an agent works")
+    }
+}
+
+struct KeepScreenOnButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        SwitchButton(title: "Keep the screen on while agents work", symbol: "sun.max", isOn: $model.keepsScreenOn,
+                     state: "The screen will stay on while an agent works")
+    }
+}
+
+/// A button of the top corner that is lit, with its symbol filled, while on.
+private struct SwitchButton: View {
+    let title: String
+    let symbol: String
+    @Binding var isOn: Bool
+    /// The tooltip while on.
+    let state: String
+
+    var body: some View {
+        Button(title, systemImage: isOn ? "\(symbol).fill" : symbol) { isOn.toggle() }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(isOn ? Theme.claude : Color.secondary)
+            .frame(width: 22, height: 22)
+            .contentShape(.rect)
+            .help(isOn ? state : title)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

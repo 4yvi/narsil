@@ -9,6 +9,13 @@ final class AppModel {
     private(set) var statuses: [UUID: SessionStatus] = [:] {
         didSet { holdAwake() }
     }
+    /// The second switch: the screen stays on too while an agent works.
+    var keepsScreenOn = UserDefaults.standard.bool(forKey: "keepScreenOn") {
+        didSet {
+            UserDefaults.standard.set(keepsScreenOn, forKey: "keepScreenOn")
+            holdAwake()
+        }
+    }
     /// The switch in the top corner: no idle sleep while an agent works. Remembered between launches.
     var keepsAwake = UserDefaults.standard.bool(forKey: "keepAwake") {
         didSet {
@@ -27,6 +34,7 @@ final class AppModel {
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
     /// Held while the Mac must not fall asleep.
     @ObservationIgnored private var awake: NSObjectProtocol?
+    @ObservationIgnored private var awakeOptions: ProcessInfo.ActivityOptions = []
     /// The last report of the agent running in a tab.
     @ObservationIgnored private var reports: [UUID: (agent: Agent, data: Data)] = [:]
     @ObservationIgnored private var usageAsked: [Agent: Date] = [:]
@@ -64,16 +72,19 @@ final class AppModel {
         }
     }
 
-    /// The display may still sleep and closing the lid still puts the Mac to sleep.
+    /// Closing the lid still puts the Mac to sleep.
     private func holdAwake() {
-        let needed = demo == nil && keepsAwake && statuses.values.contains(.working)
-        if needed, awake == nil {
-            awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled,
-                                                          reason: "A coding agent is working")
-        } else if !needed, let activity = awake {
-            ProcessInfo.processInfo.endActivity(activity)
-            awake = nil
+        var options: ProcessInfo.ActivityOptions = []
+        if demo == nil, statuses.values.contains(.working) {
+            if keepsAwake { options.insert(.idleSystemSleepDisabled) }
+            // A lit screen is of no use on a sleeping Mac.
+            if keepsScreenOn { options.formUnion([.idleDisplaySleepDisabled, .idleSystemSleepDisabled]) }
         }
+        guard options != awakeOptions else { return }
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = options.isEmpty ? nil
+            : ProcessInfo.processInfo.beginActivity(options: options, reason: "A coding agent is working")
+        awakeOptions = options
     }
 
     // MARK: Projects and tabs
