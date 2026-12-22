@@ -1,21 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// What lies under the panels. In the light theme the window is clear Liquid Glass and shows the desktop
-/// through; the dark theme keeps its solid gradient.
-struct WindowBackdrop: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        if colorScheme == .dark {
-            Theme.windowGradient
-        } else {
-            GlassBackdrop()
-        }
-    }
-}
-
-private struct GlassBackdrop: NSViewRepresentable {
+/// What lies under the panels: clear Liquid Glass that shows the desktop through, smoked dark or misted
+/// white by the theme.
+struct WindowBackdrop: NSViewRepresentable {
     /// Lets the window behind the content through while it is on screen.
     final class View: NSGlassEffectView {
         override func viewDidMoveToWindow() {
@@ -39,11 +27,14 @@ private struct GlassBackdrop: NSViewRepresentable {
     func makeNSView(context: Context) -> View {
         let view = View()
         view.style = .clear
-        // A little white keeps the labels on the glass readable over a dark desktop.
-        view.tintColor = NSColor(white: 1, alpha: 0.22)
         view.cornerRadius = 16
         return view
     }
 
-    func updateNSView(_ view: View, context: Context) {}
+    func updateNSView(_ view: View, context: Context) {
+        // Enough of a tint to keep the labels on the glass readable over any desktop.
+        view.tintColor = context.environment.colorScheme == .dark
+            ? NSColor(red: 0.02, green: 0.03, blue: 0.04, alpha: 0.62)
+            : NSColor(white: 1, alpha: 0.22)
+    }
 }

@@ -67,10 +67,10 @@ enum Theme {
     }
     static let ready = adaptive(light: NSColor(red: 0.13, green: 0.55, blue: 0.27, alpha: 1),
                                 dark: NSColor(red: 0.40, green: 0.75, blue: 0.45, alpha: 1))
-    /// The sidebar, the tabs and the cards: solid and light over the glass, faint over the dark window.
-    static let sidebarTint = adaptive(light: NSColor(white: 1, alpha: 0.88), dark: NSColor(white: 0, alpha: 0.45))
-    static let tabFill = adaptive(light: NSColor(white: 1, alpha: 0.78), dark: NSColor(white: 1, alpha: 0.04))
-    static let selectedTabFill = adaptive(light: NSColor(white: 1, alpha: 1), dark: NSColor(white: 1, alpha: 0.12))
+    /// The sidebar and the tabs are nearly solid over the glass; the cards on the sidebar are faint.
+    static let sidebarTint = adaptive(light: NSColor(white: 1, alpha: 0.88), dark: NSColor(white: 0.02, alpha: 0.82))
+    static let tabFill = adaptive(light: NSColor(white: 1, alpha: 0.78), dark: NSColor(white: 0.07, alpha: 0.80))
+    static let selectedTabFill = adaptive(light: NSColor(white: 1, alpha: 1), dark: NSColor(white: 0.22, alpha: 0.95))
     static let cardFill = adaptive(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.04))
     static let cardRadius: CGFloat = 20
 }
