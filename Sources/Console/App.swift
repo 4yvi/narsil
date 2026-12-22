@@ -113,6 +113,7 @@ struct RootView: View {
             .font(.system(size: 15))
             .foregroundStyle(.secondary)
             .keyboardShortcut("s", modifiers: [.command, .control])
+            .hint("Show or hide the sidebar (⌃⌘S)", alignment: .topLeading)
             .frame(height: 32)
             .padding(.leading, 86)
         }

@@ -21,7 +21,7 @@ struct TabBar: View {
             Spacer(minLength: 0)
             GlassEffectContainer {
                 HStack(spacing: 8) {
-                    FolderButtons(project: project)
+                    FolderButtons(project: project, inTitleBar: true)
                     KeepAwakeButton()
                 }
                 .buttonStyle(.glass)
@@ -30,6 +30,8 @@ struct TabBar: View {
         // Leaves room for the window buttons when the sidebar is hidden.
         .padding(.leading, model.showSidebar ? 0 : 116)
         .frame(height: 34)
+        // The captions hang over the terminal below.
+        .zIndex(1)
     }
 
     private var tabs: some View {
@@ -52,7 +54,7 @@ struct KeepAwakeButton: View {
         .foregroundStyle(isOn ? Theme.claude : Color.secondary)
         .frame(width: 22, height: 22)
         .contentShape(.rect)
-        .help(isOn ? "The screen stays on while an agent works" : "Keep the Mac awake while agents work")
+        .hint(isOn ? "On: screen stays on while agents work" : "Keep the Mac awake while agents work")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

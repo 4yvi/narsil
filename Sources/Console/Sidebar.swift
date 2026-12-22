@@ -67,6 +67,8 @@ struct ProjectRows: View {
 struct FolderButtons: View {
     @Environment(AppModel.self) private var model
     let project: Project
+    /// In the top edge, where `help` shows nothing, the buttons carry captions of their own.
+    var inTitleBar = false
 
     var body: some View {
         Button("Open \(project.name) in Finder", systemImage: "folder") {
@@ -75,12 +77,25 @@ struct FolderButtons: View {
         .labelStyle(.iconOnly)
         .frame(width: 22, height: 22)
         .contentShape(.rect)
-        .help("Open in Finder")
+        .modifier(FolderCaption(text: "Open in Finder", inTitleBar: inTitleBar))
         Button("New terminal in \(project.name)", systemImage: "plus") { model.add(.shell, to: project.id) }
             .labelStyle(.iconOnly)
             .frame(width: 22, height: 22)
             .contentShape(.rect)
-            .help("New terminal")
+            .modifier(FolderCaption(text: "New terminal (⌘T)", inTitleBar: inTitleBar))
+    }
+}
+
+private struct FolderCaption: ViewModifier {
+    let text: String
+    let inTitleBar: Bool
+
+    func body(content: Self.Content) -> some View {
+        if inTitleBar {
+            content.hint(text)
+        } else {
+            content.help(text)
+        }
     }
 }
 
