@@ -43,7 +43,8 @@ struct ConsoleApp: App {
         Window("Narsil", id: "main") {
             MainView()
                 .environment(model)
-                .preferredColorScheme(.dark)
+                // The sheet of icons is pictured dark; the rest follows the system.
+                .preferredColorScheme(model.demo?.scene == .statuses ? .dark : nil)
                 .frame(minWidth: 820, minHeight: 500)
                 .onAppear { delegate.model = model }
         }
@@ -96,7 +97,7 @@ struct RootView: View {
             if model.showSidebar {
                 Sidebar()
                     .frame(width: 250)
-                    .glassEffect(.regular.tint(.black.opacity(0.45)), in: .rect(cornerRadius: 22))
+                    .glassEffect(.regular.tint(Theme.sidebarTint), in: .rect(cornerRadius: 22))
                     .padding(EdgeInsets(top: 52, leading: 10, bottom: 10, trailing: 0))
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
@@ -119,7 +120,7 @@ struct RootView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(alignment: .top) { TitleBarArea().frame(height: 48).ignoresSafeArea() }
-        .background(Theme.windowGradient.ignoresSafeArea())
+        .background(WindowBackdrop().ignoresSafeArea())
         .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {
             Button("OK") {}
@@ -156,16 +157,17 @@ struct Content: View {
 
 struct SessionView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     let session: Session
     /// Bumped to ask for a new process after the old one has ended.
     @State private var generation = 0
 
     var body: some View {
         if let terminal = model.terminal(for: session) {
-            TerminalPane(terminal: terminal)
+            TerminalPane(terminal: terminal, colorScheme: colorScheme)
                 .id(generation)
                 .padding(10)
-                .background(Color(nsColor: Theme.terminalBackground), in: .rect(cornerRadius: Theme.cardRadius))
+                .background(Color(nsColor: Theme.terminal(colorScheme).background), in: .rect(cornerRadius: Theme.cardRadius))
                 .overlay(alignment: .bottom) {
                     if model.exited.contains(session.id) {
                         HStack(spacing: 12) {

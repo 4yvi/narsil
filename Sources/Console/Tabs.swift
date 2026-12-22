@@ -86,6 +86,6 @@ struct TabItem: View {
         .fixedSize()
         .padding(.horizontal, 12)
         .frame(height: 30)
-        .background(isSelected ? Color.white.opacity(0.12) : Theme.cardFill, in: .capsule)
+        .background(isSelected ? Theme.selectedTabFill : Theme.tabFill, in: .capsule)
     }
 }

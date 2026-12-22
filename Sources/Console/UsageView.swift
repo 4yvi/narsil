@@ -41,7 +41,7 @@ private struct UsageRow: View {
                 Text("\(Int(used.rounded()))%").font(.caption.monospacedDigit())
             }
             GeometryReader { geometry in
-                Capsule().fill(Color.white.opacity(0.08))
+                Capsule().fill(Color.primary.opacity(0.08))
                     .overlay(alignment: .leading) {
                         Capsule().fill(used >= 90 ? Color.red : tint).frame(width: geometry.size.width * used / 100)
                     }

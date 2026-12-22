@@ -111,7 +111,7 @@ struct ShortcutHint: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 1)
-                .background(Color.white.opacity(0.07), in: .rect(cornerRadius: 5))
+                .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 5))
         }
     }
 }
@@ -129,7 +129,7 @@ struct SidebarRow<Label: View>: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .background(isSelected ? Color.white.opacity(0.1) : .clear, in: .rect(cornerRadius: 10))
+        .background(isSelected ? Color.primary.opacity(0.1) : .clear, in: .rect(cornerRadius: 10))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -21,7 +21,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         super.init()
         view.processDelegate = self
         view.directory = { [weak self] in self?.workingDirectory }
-        applyLook()
+        applyLook(Self.systemScheme)
 
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         environment["NARSIL_STATUS"] = statusFile.path
@@ -30,6 +30,8 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         // Claude Code and others print real links only for terminals they know by name, unless told.
         environment["FORCE_HYPERLINK"] = "1"
         environment["TERM_PROGRAM"] = "Narsil"
+        // Tells programs that ask whether the background is light.
+        environment["COLORFGBG"] = Self.systemScheme == .light ? "0;15" : "15;0"
         if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
         let shell = environment["SHELL"] ?? "/bin/zsh"
         // An app started from Finder has a bare PATH; the login shell finds `claude`.
@@ -45,17 +47,22 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         onExit = {}
         onTitle = {}
         super.init()
-        applyLook()
+        applyLook(Self.systemScheme)
         view.feed(text: demoOutput.replacingOccurrences(of: "\n", with: "\r\n"))
     }
 
-    private func applyLook() {
+    private static var systemScheme: ColorScheme {
+        NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? .light : .dark
+    }
+
+    func applyLook(_ scheme: ColorScheme) {
+        let colors = Theme.terminal(scheme)
         view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        view.nativeBackgroundColor = Theme.terminalBackground
-        view.nativeForegroundColor = NSColor(white: 0.90, alpha: 1)
-        view.installColors(Theme.palette)
-        view.caretColor = Theme.cursor
-        view.selectedTextBackgroundColor = Theme.selection
+        view.nativeBackgroundColor = colors.background
+        view.nativeForegroundColor = colors.foreground
+        view.installColors(colors.palette)
+        view.caretColor = colors.cursor
+        view.selectedTextBackgroundColor = colors.selection
     }
 
     /// The shell itself has the keyboard: whatever it ran has ended.
@@ -111,11 +118,13 @@ final class LinkTerminalView: LocalProcessTerminalView {
 /// Puts the tab's terminal on screen and gives it the keyboard.
 struct TerminalPane: NSViewRepresentable {
     let terminal: Terminal
+    let colorScheme: ColorScheme
 
     func makeNSView(context: Context) -> NSView { NSView() }
 
     func updateNSView(_ container: NSView, context: Context) {
         let view = terminal.view
+        terminal.applyLook(colorScheme)
         guard view.superview !== container else { return }
         container.subviews.forEach { $0.removeFromSuperview() }
         view.frame = container.bounds

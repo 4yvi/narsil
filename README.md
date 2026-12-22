@@ -17,6 +17,7 @@ A native macOS terminal for working with coding agents: Claude Code, Codex and O
 - **Tabs of all folders** stay on top, ⌘1–9 jump to any of them. A tab is named after its folder, or after the program running in it.
 - **Agents are noticed on their own**: type `claude`, `codex` or `opencode` and the tab gets the agent's mark.
 - **Status on every tab**: a spinner while the agent works, "?" when it needs you, a tick when it is done.
+- **Light and dark**: the window follows the system. In light mode the terminal, the sidebar and the tabs are light, and the rest of the window is clear Liquid Glass.
 - **Keep awake**: the sun in the top right corner keeps the screen on and the Mac awake while an agent works. Closing the lid still sleeps the Mac.
 - **Notifications** and a Dock badge when a tab that needs you is not in front.
 - **Plan limits** at the foot of the sidebar: session, week and per-model, with the time they reset. A bar turns red at 90%.

@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- A light theme that follows the system: light terminal, sidebar and tabs on a window of clear Liquid Glass.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

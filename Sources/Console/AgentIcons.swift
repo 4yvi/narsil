@@ -4,7 +4,7 @@ import ConsoleCore
 import SwiftUI
 
 private let claudeOrange = Theme.claude
-private let readyGreen = Color(red: 0.4, green: 0.75, blue: 0.45)
+private let readyGreen = Theme.ready
 
 /// Which frame of an animation it is, 0.15 s each.
 private func animationFrame(at date: Date) -> Int { Int(date.timeIntervalSinceReferenceDate / 0.15) }
@@ -65,7 +65,7 @@ private struct CodexCloud: View {
                     prompt.move(to: CGPoint(x: 8.6 * unit, y: 10.4 * unit))
                     prompt.addLine(to: CGPoint(x: 11.8 * unit, y: 10.4 * unit))
                 }
-                context.stroke(prompt, with: .color(.black),
+                context.stroke(prompt, with: .color(Theme.adaptive(light: .white, dark: .black)),
                                style: StrokeStyle(lineWidth: 1.5 * unit, lineCap: .round, lineJoin: .round))
             }
         }
@@ -85,7 +85,9 @@ private struct OpenCodeBlock: View {
                 let unit = canvas.width / 8
                 var frame = Path(CGRect(x: 0, y: 0, width: 8 * unit, height: 10 * unit))
                 frame.addRect(CGRect(x: 2 * unit, y: 2 * unit, width: 4 * unit, height: 6 * unit))
-                context.fill(frame, with: .color(Color(white: 0.92)), style: FillStyle(eoFill: true))
+                context.fill(frame, with: .color(Theme.adaptive(light: NSColor(white: 0.22, alpha: 1),
+                                                                      dark: NSColor(white: 0.92, alpha: 1))),
+                             style: FillStyle(eoFill: true))
                 let block = CGRect(x: 2 * unit, y: (5 - CGFloat(step)) * unit, width: 4 * unit, height: 3 * unit)
                 context.fill(Path(block), with: .color(Theme.tint(.opencode)))
             }

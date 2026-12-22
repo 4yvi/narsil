@@ -25,8 +25,8 @@ private struct Hint: ViewModifier {
                         .fixedSize()
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
-                        .background(Color(white: 0.17), in: .rect(cornerRadius: 7))
-                        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.12)) }
+                        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: 7))
+                        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.primary.opacity(0.12)) }
                         .offset(y: 32)
                         .allowsHitTesting(false)
                 }
