@@ -10,6 +10,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Buttons, rows and tabs light up under the pointer.
 
 ### Changed
+- The Tabs menu lists the open tabs by name, with the current one ticked.
 - The tabs and the buttons run across the whole top of the window, level with the window buttons.
 - The sidebar and the tabs of the light theme are frosted, letting the desktop tint through.
 

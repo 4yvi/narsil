@@ -71,13 +71,33 @@ struct ConsoleApp: App {
                 }
                 Divider()
             }
-            CommandMenu("Tabs") {
-                ForEach(1...9, id: \.self) { number in
-                    Button("Tab \(number)") { model.selectTab(at: number - 1) }
-                        .keyboardShortcut(KeyEquivalent(Character("\(number)")))
-                }
-            }
+            CommandMenu("Tabs") { TabsMenu(model: model) }
         }
+    }
+}
+
+/// The open tabs under their names, the current one ticked; ⌘1–9 reach the first nine.
+struct TabsMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        let sessions = model.workspace.orderedSessions
+        if sessions.isEmpty {
+            Button("No Open Tabs") {}.disabled(true)
+        }
+        ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+            Toggle(title(of: session), isOn: Binding(get: { model.workspace.selectedSession == session.id },
+                                                     set: { _ in model.select(session: session.id) }))
+                .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character("\(index + 1)"))) : nil)
+        }
+    }
+
+    /// With the folder, unless the title already names it.
+    private func title(of session: Session) -> String {
+        let title = model.title(of: session)
+        let folder = model.workspace.projects.first { $0.id == session.projectID }?.name
+        guard let folder, !title.hasSuffix(folder) else { return title }
+        return "\(title) — \(folder)"
     }
 }
 
