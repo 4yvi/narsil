@@ -14,21 +14,24 @@ public struct Project: Identifiable, Codable, Equatable, Sendable {
 }
 
 public enum SessionKind: String, Codable, Sendable {
-    case shell, claude
+    case shell, claude, codex, opencode
+
+    /// The agent running in such a tab.
+    public var agent: Agent? { Agent.allCases.first { $0.kind == self } }
 }
 
-/// One tab: a shell, and whether Claude Code runs in it. Only what is needed to start it again is stored.
+/// One tab: a shell, and which agent runs in it. Only what is needed to start it again is stored.
 public struct Session: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let projectID: UUID
     public var kind: SessionKind
     public let number: Int
-    /// The conversation of Claude Code, known once it has something to resume.
+    /// The conversation of the agent, known once it has something to resume.
     public var conversation: String?
-    /// Asks Claude Code for the folder's latest conversation until its id is known.
+    /// Asks the agent for the folder's latest conversation until its id is known.
     public var continuesLatest: Bool
 
-    public var title: String { "\(kind == .claude ? "Claude" : "Терминал") \(number)" }
+    public var title: String { "\(kind == .claude ? "Claude" : kind.agent?.name ?? "Терминал") \(number)" }
 }
 
 public struct Workspace: Codable, Equatable, Sendable {
@@ -87,7 +90,7 @@ public struct Workspace: Codable, Equatable, Sendable {
     public mutating func addSession(_ kind: SessionKind, to project: UUID,
                                     continuesLatest: Bool = false) -> Session? {
         guard projects.contains(where: { $0.id == project }) else { return nil }
-        // Counted across kinds: a terminal turns into Claude and back, and keeps its number.
+        // Counted across kinds: a terminal turns into an agent and back, and keeps its number.
         let number = (sessions(of: project).map(\.number).max() ?? 0) + 1
         let session = Session(id: UUID(), projectID: project, kind: kind, number: number,
                               conversation: nil, continuesLatest: continuesLatest)
@@ -119,16 +122,22 @@ public struct Workspace: Codable, Equatable, Sendable {
         sessions[index].conversation = conversation
     }
 
-    /// Claude Code was noticed in the tab.
-    public mutating func claudeStarted(in id: UUID) {
-        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
-        sessions[index].kind = .claude
+    /// An agent was noticed in the tab.
+    public mutating func agentStarted(_ agent: Agent, in id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }), sessions[index].kind != agent.kind else { return }
+        // Another agent's conversation means nothing to this one.
+        if sessions[index].kind != .shell { forgetConversation(at: index) }
+        sessions[index].kind = agent.kind
     }
 
     /// Back to a plain terminal: nothing to resume after a restart.
-    public mutating func claudeEnded(in id: UUID) {
+    public mutating func agentEnded(in id: UUID) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[index].kind = .shell
+        forgetConversation(at: index)
+    }
+
+    private mutating func forgetConversation(at index: Int) {
         sessions[index].conversation = nil
         sessions[index].continuesLatest = false
     }

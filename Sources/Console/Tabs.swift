@@ -48,7 +48,7 @@ struct TabItem: View {
                 HStack(spacing: 8) {
                     SessionIcon(session: session)
                     Text(title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 220)
-                    StatusMark(status: model.statuses[session.id])
+                    StatusMark(status: model.statuses[session.id], agent: session.kind.agent ?? .claude)
                     ShortcutHint(session: session)
                 }
                 .contentShape(.rect)

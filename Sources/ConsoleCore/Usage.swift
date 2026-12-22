@@ -53,3 +53,42 @@ public enum Usage {
         return nil
     }
 }
+
+extension Usage {
+    /// The answer of `codex app-server` to `account/rateLimits/read`.
+    public static func parseCodex(_ line: Data) -> [Limit] {
+        struct Answer: Decodable {
+            struct Result: Decodable { let rateLimits: Snapshot }
+            struct Snapshot: Decodable { let primary: Window?; let secondary: Window? }
+            struct Window: Decodable { let usedPercent: Double; let windowDurationMins: Int?; let resetsAt: Double? }
+            let result: Result
+        }
+        guard let limits = (try? JSONDecoder().decode(Answer.self, from: line))?.result.rateLimits else { return [] }
+        return [limits.primary, limits.secondary].compactMap { window in
+            guard let window else { return nil }
+            let title = switch window.windowDurationMins {
+            case .some(..<1440): "Session"
+            case 10080: "Week"
+            case let minutes?: "\(minutes / 1440) days"
+            case nil: "Limit"
+            }
+            return Limit(title: title, usedPercentage: window.usedPercent,
+                         resetsAt: window.resetsAt.map { Date(timeIntervalSince1970: $0) })
+        }
+    }
+
+    /// The answer of OpenCode Go's usage endpoint.
+    public static func parseOpenCodeGo(_ data: Data) -> [Limit] {
+        struct Answer: Decodable {
+            struct Windows: Decodable { let rolling: Window?; let weekly: Window?; let monthly: Window? }
+            struct Window: Decodable { let percent: Double; let resetsAt: String? }
+            let usage: Windows
+        }
+        guard let usage = (try? JSONDecoder().decode(Answer.self, from: data))?.usage else { return [] }
+        let dates = ISO8601DateFormatter()
+        dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return [("Session", usage.rolling), ("Week", usage.weekly), ("Month", usage.monthly)].compactMap { title, window in
+            window.map { Limit(title: title, usedPercentage: $0.percent, resetsAt: $0.resetsAt.flatMap(dates.date)) }
+        }
+    }
+}

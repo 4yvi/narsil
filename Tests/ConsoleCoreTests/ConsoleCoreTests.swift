@@ -55,12 +55,12 @@ import Testing
     let project = workspace.addProject(path: "/tmp/a")
     let added = workspace.addSession(.shell, to: project.id)
     let session = try #require(added)
-    workspace.claudeStarted(in: session.id)
+    workspace.agentStarted(.claude, in: session.id)
     #expect(workspace.currentSession?.title == "Claude 1")
     workspace.setConversation("it's", of: session.id)
     let resumed = try #require(workspace.currentSession)
-    #expect(ClaudeCode.command(for: resumed) == #"claude --resume 'it'\''s'"#)
-    workspace.claudeEnded(in: session.id)
+    #expect(Agent.claude.command(for: resumed) == #"claude --resume 'it'\''s'"#)
+    workspace.agentEnded(in: session.id)
     #expect(workspace.currentSession?.kind == .shell)
     #expect(workspace.currentSession?.conversation == nil)
 }
@@ -110,4 +110,28 @@ import Testing
     let iso = ISO8601DateFormatter()
     #expect(limits.map { $0.resetsAt.map(iso.string) } == ["2026-12-22T19:10:00Z", "2026-12-24T15:00:00Z", "2027-01-02T15:30:00Z"])
     #expect(Usage.parse("Error: not logged in").isEmpty)
+}
+
+@Test func otherAgentsHaveTheirOwnCommandsAndReports() throws {
+    var workspace = Workspace()
+    let project = workspace.addProject(path: "/tmp/a")
+    let added = workspace.addSession(.shell, to: project.id)
+    let id = try #require(added).id
+    workspace.agentStarted(.codex, in: id)
+    workspace.setConversation("c1", of: id)
+    #expect(workspace.currentSession.map(Agent.codex.command) == "codex resume 'c1'")
+    workspace.agentStarted(.opencode, in: id)
+    #expect(workspace.currentSession?.kind == .opencode)
+    #expect(workspace.currentSession.map(Agent.opencode.command) == "opencode")
+    #expect(Agent.allCases.map(\.reportSuffix) == [".json", ".codex.json", ".opencode.json"])
+}
+
+@Test func limitsOfCodexAndOpenCode() {
+    let codex = #"{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":12,"windowDurationMins":300,"resetsAt":1797966600},"secondary":{"usedPercent":3,"windowDurationMins":10080}}}}"#
+    #expect(Usage.parseCodex(Data(codex.utf8)).map(\.title) == ["Session", "Week"])
+    #expect(Usage.parseCodex(Data(#"{"id":2,"error":{"code":-32600}}"#.utf8)).isEmpty)
+    let go = #"{"usage":{"rolling":{"status":"ok","percent":30,"resetsAt":"2026-11-21T15:00:00.000Z"},"monthly":{"percent":1}}}"#
+    let limits = Usage.parseOpenCodeGo(Data(go.utf8))
+    #expect(limits.map(\.title) == ["Session", "Month"])
+    #expect(limits.first?.resetsAt != nil)
 }

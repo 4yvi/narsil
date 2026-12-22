@@ -6,24 +6,31 @@ struct UsageView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if !model.usage.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 7) {
-                    ClaudeCrab(size: 11, isWalking: false)
-                    Text("Claude Code usage").font(.caption.weight(.semibold))
-                }
-                ForEach(model.usage, id: \.title) { UsageRow(limit: $0) }
+        VStack(spacing: 8) {
+            ForEach(Agent.allCases, id: \.self) { agent in
+                if let limits = model.usage[agent] { card(agent, limits) }
             }
-            .padding(10)
-            .background(Theme.cardFill, in: .rect(cornerRadius: 12))
-            .padding(.horizontal, 10)
-            .help(model.usageDate.map { "As of \($0.formatted(date: .omitted, time: .shortened))" } ?? "")
         }
+        .padding(.horizontal, 10)
+    }
+
+    private func card(_ agent: Agent, _ limits: [Usage.Limit]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                AgentMark(agent: agent, size: 11)
+                Text("\(agent.name) usage").font(.caption.weight(.semibold))
+            }
+            ForEach(limits, id: \.title) { UsageRow(limit: $0, tint: Theme.tint(agent)) }
+        }
+        .padding(10)
+        .background(Theme.cardFill, in: .rect(cornerRadius: 12))
+        .help(model.usageDate[agent].map { "As of \($0.formatted(date: .omitted, time: .shortened))" } ?? "")
     }
 }
 
 private struct UsageRow: View {
     let limit: Usage.Limit
+    let tint: Color
 
     var body: some View {
         let used = min(max(limit.usedPercentage, 0), 100)
@@ -36,7 +43,7 @@ private struct UsageRow: View {
             GeometryReader { geometry in
                 Capsule().fill(Color.white.opacity(0.08))
                     .overlay(alignment: .leading) {
-                        Capsule().fill(used >= 90 ? Color.red : Theme.claude).frame(width: geometry.size.width * used / 100)
+                        Capsule().fill(used >= 90 ? Color.red : tint).frame(width: geometry.size.width * used / 100)
                     }
             }
             .frame(height: 4)

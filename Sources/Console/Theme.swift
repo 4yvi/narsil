@@ -1,4 +1,5 @@
 import ConsoleCore
+import ConsoleCore
 import SwiftTerm
 import SwiftUI
 
@@ -21,6 +22,14 @@ enum Theme {
     }
     /// The orange of Claude.
     static let claude = Color(red: 0.85, green: 0.47, blue: 0.34)
+    /// The colour an agent is shown in.
+    static func tint(_ agent: Agent) -> SwiftUI.Color {
+        switch agent {
+        case .claude: claude
+        case .codex: SwiftUI.Color(red: 0.62, green: 0.71, blue: 1.0)
+        case .opencode: SwiftUI.Color(red: 0.98, green: 0.70, blue: 0.51)
+        }
+    }
     static let cursor = NSColor(red: 0.37, green: 0.83, blue: 0.82, alpha: 1)
     static let selection = NSColor(red: 0.16, green: 0.36, blue: 0.44, alpha: 1)
     static let cardFill = Color.white.opacity(0.04)

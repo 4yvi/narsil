@@ -54,7 +54,7 @@ struct ProjectRows: View {
                 SessionIcon(session: session).frame(width: 20)
                 Text(model.title(of: session)).lineLimit(1).truncationMode(.middle)
                 Spacer()
-                StatusMark(status: model.statuses[session.id])
+                StatusMark(status: model.statuses[session.id], agent: session.kind.agent ?? .claude)
                 ShortcutHint(session: session)
             }
             .padding(.leading, 14)

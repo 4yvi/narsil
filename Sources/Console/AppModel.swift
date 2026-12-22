@@ -9,17 +9,18 @@ final class AppModel {
     private(set) var statuses: [UUID: SessionStatus] = [:]
     private(set) var exited: Set<UUID> = []
     private var titles: [UUID: String] = [:]
-    private(set) var usage: [Usage.Limit] = []
+    private(set) var usage: [Agent: [Usage.Limit]] = [:]
     /// When the limits were last read.
-    private(set) var usageDate: Date?
+    private(set) var usageDate: [Agent: Date] = [:]
     var showSidebar = true
     var failure: String?
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
-    @ObservationIgnored private var reports: [UUID: Data] = [:]
-    @ObservationIgnored private var usageAsked = Date.distantPast
-    /// Claude Code did something since the limits were read. True at launch, to show them at once.
-    @ObservationIgnored private var usageStale = true
+    /// The last report of the agent running in a tab.
+    @ObservationIgnored private var reports: [UUID: (agent: Agent, data: Data)] = [:]
+    @ObservationIgnored private var usageAsked: [Agent: Date] = [:]
+    /// Agents that did something since their limits were read. All at launch, to show them at once.
+    @ObservationIgnored private var usageStale = Set(Agent.allCases)
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
 
     /// `CONSOLE_HOME` keeps a test run away from the real workspace.
@@ -32,10 +33,10 @@ final class AppModel {
         workspace = Workspace.load(from: home.appending(path: "workspace.json"))
         watchStatuses()
         refreshUsage()
-        // Claude Code can be quit, or die, without saying so.
+        // An agent can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.noticeEndedClaude()
+                self?.noticeEndedAgents()
                 self?.refreshUsage()
                 self?.terminals.keys.forEach { self?.readTitle($0) }
             }
@@ -126,7 +127,7 @@ final class AppModel {
     func terminal(for session: Session) -> Terminal? {
         if let terminal = terminals[session.id] { return terminal }
         guard let project = workspace.projects.first(where: { $0.id == session.projectID }) else { return nil }
-        let command = session.kind == .claude ? ClaudeCode.command(for: session) : nil
+        let command = session.kind.agent?.command(for: session)
         let id = session.id
         let terminal = Terminal(directory: project.path, statusFile: statusFile(id), command: command,
                                 onTitle: { [weak self] in self?.readTitle(id) }) { [weak self] in
@@ -143,12 +144,18 @@ final class AppModel {
         reports[id] = nil
         titles[id] = nil
         exited.remove(id)
-        try? FileManager.default.removeItem(at: statusFile(id))
+        removeReports(id)
     }
 
     // MARK: Statuses
 
-    private func statusFile(_ id: UUID) -> URL { statusFolder.appending(path: "\(id).json") }
+    private func statusFile(_ id: UUID, _ agent: Agent = .claude) -> URL {
+        statusFolder.appending(path: "\(id)\(agent.reportSuffix)")
+    }
+
+    private func removeReports(_ id: UUID) {
+        Agent.allCases.forEach { try? FileManager.default.removeItem(at: statusFile(id, $0)) }
+    }
 
     private var badge: String? {
         let waiting = statuses.values.count { $0 == .waiting }
@@ -173,47 +180,54 @@ final class AppModel {
 
     private func readStatuses() {
         for session in workspace.sessions where terminals[session.id] != nil {
-            guard let data = try? Data(contentsOf: statusFile(session.id)), reports[session.id] != data,
-                  let event = HookEvent(data: data) else { continue }
-            reports[session.id] = data
-            // Starting or waiting spends nothing.
-            if event.status == .working || event.status == .done { usageStale = true }
-            if session.kind != .claude { change { $0.claudeStarted(in: session.id) } }
-            if event.startsConversation, let conversation = event.conversation,
-               conversation != session.conversation {
-                change { $0.setConversation(conversation, of: session.id) }
-            }
-            guard let status = event.status, statuses[session.id] != status else { continue }
-            let previous = statuses[session.id]
-            statuses[session.id] = status
-            if status == .waiting || (status == .done && previous == .working) {
-                if let current = workspace.sessions.first(where: { $0.id == session.id }) { notify(current, status) }
+            for agent in Agent.allCases {
+                // The first to report holds the tab: one agent may run another, which inherits the file's name.
+                guard reports[session.id].map({ $0.agent == agent }) ?? true,
+                      let data = try? Data(contentsOf: statusFile(session.id, agent)),
+                      reports[session.id]?.data != data, let event = HookEvent(data: data) else { continue }
+                reports[session.id] = (agent, data)
+                apply(event, of: agent, to: session.id)
             }
         }
         NSApp.dockTile.badgeLabel = badge
     }
 
-    /// After Claude Code answers, at most once a minute.
+    private func apply(_ event: HookEvent, of agent: Agent, to id: UUID) {
+        // Starting or waiting spends nothing.
+        if event.status == .working || event.status == .done { usageStale.insert(agent) }
+        change { $0.agentStarted(agent, in: id) }
+        guard let session = workspace.sessions.first(where: { $0.id == id }) else { return }
+        if event.startsConversation, let conversation = event.conversation, conversation != session.conversation {
+            change { $0.setConversation(conversation, of: id) }
+        }
+        guard let status = event.status, statuses[id] != status else { return }
+        let previous = statuses[id]
+        statuses[id] = status
+        if status == .waiting || (status == .done && previous == .working) { notify(session, status) }
+    }
+
+    /// After an agent answers, at most once a minute for each.
     private func refreshUsage() {
-        guard usageStale, Date.now.timeIntervalSince(usageAsked) >= 60 else { return }
-        usageStale = false
-        usageAsked = .now
-        Task {
-            let limits = Usage.parse(await UsageCommand.run(in: home))
-            // A failed question keeps what was shown.
-            guard !limits.isEmpty else { return }
-            usage = limits
-            usageDate = .now
+        for agent in usageStale where Date.now.timeIntervalSince(usageAsked[agent] ?? .distantPast) >= 60 {
+            usageStale.remove(agent)
+            usageAsked[agent] = .now
+            Task {
+                let limits = await UsageSource.read(agent, in: home)
+                // A failed question keeps what was shown.
+                guard !limits.isEmpty else { return }
+                usage[agent] = limits
+                usageDate[agent] = .now
+            }
         }
     }
 
-    /// Only tabs that have reported: before that Claude Code may still be starting.
-    private func noticeEndedClaude() {
+    /// Only tabs that have reported: before that the agent may still be starting.
+    private func noticeEndedAgents() {
         for id in Array(reports.keys) where terminals[id]?.isAtPrompt == true {
             reports[id] = nil
             statuses[id] = nil
-            try? FileManager.default.removeItem(at: statusFile(id))
-            change { $0.claudeEnded(in: id) }
+            removeReports(id)
+            change { $0.agentEnded(in: id) }
             NSApp.dockTile.badgeLabel = badge
         }
     }
