@@ -55,6 +55,9 @@ enum Theme {
 
     /// The orange of Claude.
     static let claude = Color(red: 0.85, green: 0.47, blue: 0.34)
+    /// Of the sun that holds the Mac awake; deeper on white, where a bright yellow is lost.
+    static let sunYellow = adaptive(light: NSColor(red: 0.90, green: 0.66, blue: 0.0, alpha: 1),
+                                    dark: NSColor(red: 1.0, green: 0.84, blue: 0.22, alpha: 1))
     /// The colour an agent is shown in.
     static func tint(_ agent: Agent) -> SwiftUI.Color {
         switch agent {

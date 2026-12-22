@@ -7,7 +7,7 @@ struct PanelButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 7)
-            .frame(minHeight: 28)
+            .frame(minWidth: 34, minHeight: 30)
             .background(fill, in: .rect(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.10)) }
             .opacity(configuration.isPressed ? 0.6 : 1)

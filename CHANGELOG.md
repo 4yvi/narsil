@@ -9,6 +9,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - A light theme that follows the system: light terminal, sidebar and tabs on a window of clear Liquid Glass.
 - A Clear theme: black terminal, sidebar and tabs on glass that shows the desktop through.
 - Buttons, rows and tabs light up under the pointer.
+- While the Mac is held awake the sun shimmers and pixels run round its button.
 
 ### Changed
 - The Tabs menu lists the open tabs by name, with the current one ticked.
@@ -16,6 +17,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The sidebar and the tabs of the light theme are frosted, letting the desktop tint through.
 
 ### Fixed
+- The buttons of the top edge no longer overlap.
 - Panels and buttons keep their colours when the window loses focus.
 - No slivers in the corners of the window.
 - View > Appearance chooses Match System, Light, Dark or Clear; Clear is the default.

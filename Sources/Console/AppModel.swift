@@ -22,6 +22,8 @@ final class AppModel {
             holdAwake()
         }
     }
+    /// The switch is on and there is work to stay awake for.
+    var isHoldingAwake: Bool { keepsAwake && statuses.values.contains(.working) }
     /// Chosen in the View menu. Remembered between launches.
     var appearance = Appearance.saved {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance") }
@@ -86,7 +88,7 @@ final class AppModel {
 
     /// Closing the lid still puts the Mac to sleep.
     private func holdAwake() {
-        let needed = demo == nil && keepsAwake && statuses.values.contains(.working)
+        let needed = demo == nil && isHoldingAwake
         if needed, awake == nil {
             awake = ProcessInfo.processInfo.beginActivity(
                 options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "A coding agent is working")

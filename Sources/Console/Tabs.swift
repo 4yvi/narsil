@@ -20,7 +20,7 @@ struct TabBar: View {
                 }
             }
             Spacer(minLength: 0)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 FolderButtons(project: project, inTitleBar: true)
                 KeepAwakeButton().hoverHighlight()
             }
@@ -39,21 +39,54 @@ struct TabBar: View {
     }
 }
 
-/// Lit while the switch is on.
+/// Lit while the switch is on. While it holds the Mac awake the sun shimmers and pixels run round the button.
 struct KeepAwakeButton: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isOn = model.keepsAwake
-        Button("Keep the Mac awake while agents work", systemImage: isOn ? "sun.max.fill" : "sun.max") {
-            model.keepsAwake.toggle()
+        let isHolding = model.isHoldingAwake
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isHolding || reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            // There and back in two seconds.
+            let warmth = isHolding && !reduceMotion ? (1 - cos(time * .pi)) / 2 : 0
+            Button("Keep the Mac awake while agents work", systemImage: isOn ? "sun.max.fill" : "sun.max") {
+                model.keepsAwake.toggle()
+            }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(isOn ? Theme.claude.mix(with: Theme.sunYellow, by: warmth) : Color.secondary)
+            .overlay {
+                if isHolding { RunningPixels(progress: reduceMotion ? 0 : time / 2.4) }
+            }
         }
-        .labelStyle(.iconOnly)
-        .foregroundStyle(isOn ? Theme.claude : Color.secondary)
-        .frame(width: 22, height: 22)
-        .contentShape(.rect)
-        .hint(isOn ? "On: screen stays on while agents work" : "Keep the Mac awake while agents work")
+        .hint(isHolding ? "Staying awake: an agent is working"
+              : isOn ? "On: screen stays on while agents work" : "Keep the Mac awake while agents work")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Two short trails of square pixels going round the edge of a button, half a lap apart.
+private struct RunningPixels: View {
+    /// Laps made.
+    let progress: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let side: CGFloat = 2.5
+            let edge = Path(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1),
+                            cornerRadius: 7, style: .circular)
+            for head in [0.0, 0.5] {
+                for step in 0..<6 {
+                    var at = (progress + head - Double(step) * 0.028).truncatingRemainder(dividingBy: 1)
+                    if at <= 0 { at += 1 }
+                    guard let point = edge.trimmedPath(from: 0, to: at).currentPoint else { continue }
+                    let pixel = CGRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side)
+                    context.fill(Path(pixel), with: .color(Theme.sunYellow.opacity(1 - Double(step) * 0.16)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

@@ -128,13 +128,13 @@ struct FolderButtons: View {
             model.showInFinder(project)
         }
         .labelStyle(.iconOnly)
-        .frame(width: 22, height: 22)
+        .frame(width: inTitleBar ? nil : 22, height: inTitleBar ? nil : 22)
         .contentShape(.rect)
         .modifier(FolderCaption(text: "Open in Finder", inTitleBar: inTitleBar))
         .hoverHighlight(cornerRadius: inTitleBar ? 8 : 6)
         Button("New terminal in \(project.name)", systemImage: "plus") { model.add(.shell, to: project.id) }
             .labelStyle(.iconOnly)
-            .frame(width: 22, height: 22)
+            .frame(width: inTitleBar ? nil : 22, height: inTitleBar ? nil : 22)
             .contentShape(.rect)
             .modifier(FolderCaption(text: "New terminal (⌘T)", inTitleBar: inTitleBar))
             .hoverHighlight(cornerRadius: inTitleBar ? 8 : 6)
