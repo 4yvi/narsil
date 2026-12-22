@@ -35,19 +35,13 @@ struct ProjectRows: View {
                 Text(project.name).font(.headline).lineLimit(1)
                 Spacer()
             }
-            Menu {
-                NewSessionButtons(project: project.id)
-            } label: {
-                Image(systemName: "plus").accessibilityLabel("Новая вкладка в \(project.name)")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
+            FolderButtons(project: project)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
         }
         .help(project.path)
         .contextMenu {
-            NewSessionButtons(project: project.id)
-            Divider()
+            Button("Показать в Finder") { model.showInFinder(project) }
             Button("Убрать из списка") { model.removeProject(project.id) }
         }
         .padding(.top, 8)
@@ -57,7 +51,7 @@ struct ProjectRows: View {
                 model.select(session: session.id)
             } label: {
                 SessionIcon(session: session).frame(width: 20)
-                Text(session.title).lineLimit(1)
+                Text(model.title(of: session)).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 StatusMark(status: model.statuses[session.id])
                 ShortcutHint(session: session)
@@ -68,14 +62,24 @@ struct ProjectRows: View {
     }
 }
 
-struct NewSessionButtons: View {
+/// Show the folder in Finder, or open one more terminal in it.
+struct FolderButtons: View {
     @Environment(AppModel.self) private var model
-    var project: UUID?
+    let project: Project
 
     var body: some View {
-        Button("Claude Code") { model.add(.claude, to: project) }
-        Button("Claude Code, продолжить последний") { model.add(.claude, to: project, continuesLatest: true) }
-        Button("Терминал") { model.add(.shell, to: project) }
+        Button("Открыть \(project.name) в Finder", systemImage: "arrow.up.forward.square") {
+            model.showInFinder(project)
+        }
+        .labelStyle(.iconOnly)
+        .frame(width: 22, height: 22)
+        .contentShape(.rect)
+        .help("Открыть в Finder")
+        Button("Новый терминал в \(project.name)", systemImage: "plus") { model.add(.shell, to: project.id) }
+            .labelStyle(.iconOnly)
+            .frame(width: 22, height: 22)
+            .contentShape(.rect)
+            .help("Новый терминал")
     }
 }
 

@@ -37,5 +37,8 @@ if [[ "${1:-}" == "--install" ]]; then
     # Removed first: writing over the files of a running app can crash it.
     rm -rf /Applications/Pult.app
     ditto "$APP_DIR" /Applications/Pult.app
+    # One copy only, or Spotlight may start the one in the build folder.
+    rm -rf "$APP_DIR"
+    APP_DIR=/Applications/Pult.app
 fi
 echo "Built: $APP_DIR"

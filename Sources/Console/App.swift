@@ -101,6 +101,7 @@ struct RootView: View {
             .padding(.leading, 86)
         }
         .ignoresSafeArea(.container, edges: .top)
+        .background(alignment: .top) { TitleBarArea().frame(height: 48).ignoresSafeArea() }
         .background(Theme.windowGradient.ignoresSafeArea())
         .alert("Что-то пошло не так", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {

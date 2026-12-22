@@ -96,15 +96,21 @@ public struct Workspace: Codable, Equatable, Sendable {
         return session
     }
 
-    /// The neighbour in the same project takes over when the selected tab goes.
+    /// The neighbour in the same folder takes over when the selected tab goes, otherwise the next tab of another.
     public mutating func close(_ id: UUID) {
         guard let session = sessions.first(where: { $0.id == id }) else { return }
-        let siblings = sessions(of: session.projectID)
-        let index = siblings.firstIndex { $0.id == id } ?? 0
+        let index = sessions(of: session.projectID).firstIndex { $0.id == id } ?? 0
+        let globalIndex = orderedSessions.firstIndex { $0.id == id } ?? 0
         sessions.removeAll { $0.id == id }
-        if selectedSession == id {
-            let rest = sessions(of: session.projectID)
-            selectedSession = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
+        guard selectedSession == id else { return }
+        let siblings = sessions(of: session.projectID)
+        let rest = orderedSessions
+        if !siblings.isEmpty {
+            select(session: siblings[min(index, siblings.count - 1)].id)
+        } else if !rest.isEmpty {
+            select(session: rest[min(globalIndex, rest.count - 1)].id)
+        } else {
+            selectedSession = nil
         }
     }
 

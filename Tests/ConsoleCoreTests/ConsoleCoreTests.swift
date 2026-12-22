@@ -73,3 +73,14 @@ import Testing
     let first = workspace.addSession(.shell, to: a.id)
     #expect(workspace.orderedSessions.map(\.id) == [first?.id, second?.id])
 }
+
+@Test func anotherFolderTakesOverTheLastTab() {
+    var workspace = Workspace()
+    let a = workspace.addProject(path: "/tmp/a")
+    let kept = workspace.addSession(.shell, to: a.id)
+    let b = workspace.addProject(path: "/tmp/b")
+    let closed = workspace.addSession(.shell, to: b.id)
+    workspace.close(closed!.id)
+    #expect(workspace.selectedSession == kept?.id)
+    #expect(workspace.selectedProject == a.id)
+}

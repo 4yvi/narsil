@@ -8,6 +8,7 @@ final class AppModel {
     private(set) var workspace: Workspace
     private(set) var statuses: [UUID: SessionStatus] = [:]
     private(set) var exited: Set<UUID> = []
+    private var titles: [UUID: String] = [:]
     var showSidebar = true
     var failure: String?
 
@@ -26,7 +27,10 @@ final class AppModel {
         watchStatuses()
         // Claude Code can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.noticeEndedClaude() }
+            MainActor.assumeIsolated {
+                self?.noticeEndedClaude()
+                self?.terminals.keys.forEach { self?.readTitle($0) }
+            }
         }
     }
 
@@ -54,6 +58,24 @@ final class AppModel {
     private func openFirstTerminal() {
         guard let project = workspace.selectedProject, workspace.sessions(of: project).isEmpty else { return }
         add(.shell, to: project)
+    }
+
+    /// A tab that has not been opened yet is named after its folder.
+    func title(of session: Session) -> String {
+        if let title = titles[session.id] { return title }
+        let path = workspace.projects.first { $0.id == session.projectID }?.path
+        return path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? session.title
+    }
+
+    private func readTitle(_ id: UUID) {
+        guard let title = terminals[id]?.title, titles[id] != title else { return }
+        titles[id] = title
+    }
+
+    func showInFinder(_ project: Project) {
+        if !NSWorkspace.shared.open(URL(fileURLWithPath: project.path)) {
+            failure = "Не удалось открыть папку \(project.path)"
+        }
     }
 
     func select(session: UUID) {
@@ -98,7 +120,8 @@ final class AppModel {
         guard let project = workspace.projects.first(where: { $0.id == session.projectID }) else { return nil }
         let command = session.kind == .claude ? ClaudeCode.command(for: session) : nil
         let id = session.id
-        let terminal = Terminal(directory: project.path, statusFile: statusFile(id), command: command) { [weak self] in
+        let terminal = Terminal(directory: project.path, statusFile: statusFile(id), command: command,
+                                onTitle: { [weak self] in self?.readTitle(id) }) { [weak self] in
             self?.exited.insert(id)
             self?.statuses[id] = nil
         }
@@ -110,6 +133,7 @@ final class AppModel {
         terminals.removeValue(forKey: id)?.stop()
         statuses[id] = nil
         reports[id] = nil
+        titles[id] = nil
         exited.remove(id)
         try? FileManager.default.removeItem(at: statusFile(id))
     }
@@ -176,7 +200,7 @@ final class AppModel {
               !NSApp.isActive || workspace.selectedSession != session.id else { return }
         let content = UNMutableNotificationContent()
         content.title = workspace.projects.first { $0.id == session.projectID }?.name ?? "Pult"
-        content.body = "\(session.title): \(status.title)"
+        content.body = "\(title(of: session)): \(status.title)"
         content.sound = .default
         content.userInfo = ["session": session.id.uuidString]
         UNUserNotificationCenter.current().add(

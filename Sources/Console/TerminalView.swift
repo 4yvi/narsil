@@ -8,10 +8,15 @@ import SwiftUI
 final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate {
     let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
     private let onExit: () -> Void
+    private let onTitle: () -> Void
+    /// What the shell or the program last asked the window to be called.
+    private var programTitle = ""
 
     /// `statusFile` is where the hooks of a Claude Code started here report to.
-    init(directory: String, statusFile: URL, command: String?, onExit: @escaping () -> Void) {
+    init(directory: String, statusFile: URL, command: String?,
+         onTitle: @escaping () -> Void, onExit: @escaping () -> Void) {
         self.onExit = onExit
+        self.onTitle = onTitle
         super.init()
         view.processDelegate = self
         view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
@@ -45,8 +50,26 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.terminate()
     }
 
+    /// As in Ghostty: the folder at the prompt, and what the running program calls itself otherwise.
+    var title: String? {
+        if !isAtPrompt, !programTitle.isEmpty { return programTitle }
+        return workingDirectory.map { ($0 as NSString).abbreviatingWithTildeInPath }
+    }
+
+    private var workingDirectory: String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(view.process.shellPid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        return withUnsafeBytes(of: info.pvi_cdir.vip_path) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
+
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
-    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
+    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
+        programTitle = title
+        onTitle()
+    }
     func hostCurrentDirectoryUpdate(source: SwiftTerm.TerminalView, directory: String?) {}
     func processTerminated(source: SwiftTerm.TerminalView, exitCode: Int32?) { onExit() }
 }
