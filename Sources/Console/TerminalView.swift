@@ -24,6 +24,9 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         view.nativeBackgroundColor = Theme.terminalBackground
         view.nativeForegroundColor = NSColor(white: 0.90, alpha: 1)
+        view.installColors(Theme.palette)
+        view.caretColor = Theme.cursor
+        view.selectedTextBackgroundColor = Theme.selection
 
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         environment["PULT_STATUS"] = statusFile.path
