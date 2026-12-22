@@ -97,6 +97,10 @@ enum Look {
 enum Appearance: String, CaseIterable {
     case system, light, dark, clear
 
+    /// The choice made earlier; the clear theme at the first start.
+    static var saved: Appearance {
+        Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .clear
+    }
     var title: String {
         switch self {
         case .system: "Match System"

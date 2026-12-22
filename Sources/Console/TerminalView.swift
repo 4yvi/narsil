@@ -54,9 +54,8 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
 
     /// The look before the view is on screen and can tell its own.
     private static var startingLook: Look {
-        let chosen = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system
         let isLight = NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
-        return chosen.look(in: isLight ? .light : .dark)
+        return Appearance.saved.look(in: isLight ? .light : .dark)
     }
 
     func applyLook(_ new: Look) {

@@ -137,7 +137,7 @@ struct RootView: View {
         if look == .dark {
             Theme.windowGradient
         } else {
-            WindowBackdrop(isDark: look == .clear)
+            WindowBackdrop(isDark: look == .clear).padding(-40)
         }
     }
 }

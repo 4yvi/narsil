@@ -15,7 +15,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Fixed
 - Panels and buttons keep their colours when the window loses focus.
-- View > Appearance chooses Match System, Light, Dark or Clear.
+- No slivers in the corners of the window.
+- View > Appearance chooses Match System, Light, Dark or Clear; Clear is the default.
 - Programs in a tab can ask whether the background is light and are told when it changes, so agents set to follow the terminal switch with the window.
 
 ## [0.2.0] - 2026-12-23

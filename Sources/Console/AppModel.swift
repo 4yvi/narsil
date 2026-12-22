@@ -17,7 +17,7 @@ final class AppModel {
         }
     }
     /// Chosen in the View menu. Remembered between launches.
-    var appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system {
+    var appearance = Appearance.saved {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance") }
     }
     private(set) var exited: Set<UUID> = []

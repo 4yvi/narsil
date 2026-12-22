@@ -29,7 +29,9 @@ struct WindowBackdrop: NSViewRepresentable {
     func makeNSView(context: Context) -> View {
         let view = View()
         view.style = .clear
-        view.cornerRadius = 26
+        // Square, and laid past the edges of the window, which rounds the corners itself. Rounding of its own
+        // never matches and leaves slivers there.
+        view.cornerRadius = 0
         return view
     }
 
