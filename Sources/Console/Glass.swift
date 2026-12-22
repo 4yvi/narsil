@@ -29,7 +29,7 @@ struct WindowBackdrop: NSViewRepresentable {
     func makeNSView(context: Context) -> View {
         let view = View()
         view.style = .clear
-        view.cornerRadius = 16
+        view.cornerRadius = 26
         return view
     }
 

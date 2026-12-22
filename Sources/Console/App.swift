@@ -103,36 +103,24 @@ struct RootView: View {
 
     var body: some View {
         let look = model.appearance.look(in: colorScheme)
-        HStack(spacing: 0) {
-            if model.showSidebar {
-                Sidebar()
-                    .frame(width: 250)
-                    .glassEffect(.regular.tint(Theme.sidebarTint(look)), in: .rect(cornerRadius: 22))
-                    .padding(EdgeInsets(top: 52, leading: 10, bottom: 10, trailing: 0))
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+        VStack(spacing: 0) {
+            // One line across the whole window, level with the window buttons.
+            TopBar()
+            HStack(spacing: 0) {
+                if model.showSidebar {
+                    Sidebar()
+                        .frame(width: 250)
+                        .glassEffect(.regular.tint(Theme.sidebarTint(look)), in: .rect(cornerRadius: 22))
+                        .padding(EdgeInsets(top: 0, leading: 10, bottom: 10, trailing: 0))
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
+                Content()
+                    .padding(EdgeInsets(top: 0, leading: 10, bottom: 10, trailing: 10))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Content()
-                .padding(10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .overlay(alignment: .topLeading) {
-            Button("Sidebar", systemImage: "sidebar.leading") {
-                withAnimation { model.showSidebar.toggle() }
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
-            .font(.system(size: 15))
-            .foregroundStyle(.secondary)
-            .keyboardShortcut("s", modifiers: [.command, .control])
-            .frame(width: 28, height: 24)
-            .contentShape(.rect)
-            .hoverHighlight(cornerRadius: 7)
-            .hint("Show or hide the sidebar (⌃⌘S)", alignment: .topLeading)
-            .frame(height: 32)
-            .padding(.leading, 80)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(alignment: .top) { TitleBarArea().frame(height: 48).ignoresSafeArea() }
+        .background(alignment: .top) { TitleBarArea().frame(height: TopBar.height).ignoresSafeArea() }
         .background(backdrop(look).ignoresSafeArea())
         .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {
@@ -152,13 +140,46 @@ struct RootView: View {
     }
 }
 
+/// The sidebar button, the tabs of all folders and the buttons of the current one.
+struct TopBar: View {
+    @Environment(AppModel.self) private var model
+    /// Twice the height of the window buttons' centre, which the toolbar of `TitleBarArea` puts there.
+    static let height: CGFloat = 52
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button("Sidebar", systemImage: "sidebar.leading") {
+                withAnimation { model.showSidebar.toggle() }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .font(.system(size: 15))
+            .foregroundStyle(.secondary)
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .frame(width: 28, height: 24)
+            .contentShape(.rect)
+            .hoverHighlight(cornerRadius: 7)
+            .hint("Show or hide the sidebar (⌃⌘S)", alignment: .topLeading)
+            if let project = model.workspace.currentProject {
+                TabBar(project: project)
+            } else {
+                Spacer()
+            }
+        }
+        // Past the window buttons.
+        .padding(EdgeInsets(top: 0, leading: 90, bottom: 0, trailing: 10))
+        .frame(height: Self.height)
+        // The captions hang over what is below.
+        .zIndex(1)
+    }
+}
+
 struct Content: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let project = model.workspace.currentProject {
-            VStack(spacing: 10) {
-                TabBar(project: project)
+            VStack(spacing: 0) {
                 if let session = model.workspace.currentSession {
                     SessionView(session: session).id(session.id)
                 } else {

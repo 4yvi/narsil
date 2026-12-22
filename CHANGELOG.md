@@ -8,6 +8,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - A light theme that follows the system: light terminal, sidebar and tabs on a window of clear Liquid Glass.
 - A Clear theme: black terminal, sidebar and tabs on glass that shows the desktop through.
 - Buttons, rows and tabs light up under the pointer.
+
+### Changed
+- The tabs and the buttons run across the whole top of the window, level with the window buttons.
 - View > Appearance chooses Match System, Light, Dark or Clear.
 - Programs in a tab can ask whether the background is light and are told when it changes, so agents set to follow the terminal switch with the window.
 

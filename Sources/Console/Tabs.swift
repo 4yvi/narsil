@@ -27,11 +27,7 @@ struct TabBar: View {
                 .buttonStyle(.glass)
             }
         }
-        // Leaves room for the window buttons when the sidebar is hidden.
-        .padding(.leading, model.showSidebar ? 0 : 116)
         .frame(height: 34)
-        // The captions hang over the terminal below.
-        .zIndex(1)
     }
 
     private var tabs: some View {

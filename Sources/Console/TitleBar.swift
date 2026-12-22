@@ -8,6 +8,15 @@ struct TitleBarArea: NSViewRepresentable {
         // The first click on a window in the background counts too, as on a real title bar.
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+        // An empty toolbar makes the title bar tall, which centres the window buttons on the line of the tabs.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, window.toolbar == nil else { return }
+            window.toolbar = NSToolbar()
+            window.toolbarStyle = .unified
+            window.titlebarSeparatorStyle = .none
+        }
+
         override func mouseDown(with event: NSEvent) {
             guard let window else { return }
             if event.clickCount == 2 {
