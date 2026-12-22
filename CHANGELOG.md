@@ -7,6 +7,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ### Added
 - A light theme that follows the system: light terminal, sidebar and tabs on a window of clear Liquid Glass.
 - View > Appearance chooses Match System, Light or Dark.
+- Programs in a tab can ask whether the background is light and are told when it changes, so agents set to follow the terminal switch with the window.
 
 ## [0.2.0] - 2026-12-23
 

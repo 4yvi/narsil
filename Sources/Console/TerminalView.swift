@@ -12,6 +12,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     private let onTitle: () -> Void
     /// What the shell or the program last asked the window to be called.
     private var programTitle = ""
+    private var look: ColorScheme?
 
     /// `statusFile` is where the hooks of a Claude Code started here report to.
     init(directory: String, statusFile: URL, command: String?,
@@ -56,6 +57,8 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     }
 
     func applyLook(_ scheme: ColorScheme) {
+        guard scheme != look else { return }
+        look = scheme
         let colors = Theme.terminal(scheme)
         view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         view.nativeBackgroundColor = colors.background
@@ -63,6 +66,8 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.installColors(colors.palette)
         view.caretColor = colors.cursor
         view.selectedTextBackgroundColor = colors.selection
+        // Answers programs that ask whether the background is light, and tells the ones that subscribed.
+        view.updateColorScheme(scheme == .dark ? .dark : .light)
     }
 
     /// The shell itself has the keyboard: whatever it ran has ended.
