@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Builds an ad-hoc signed Narsil.app into ./dist.   Usage: scripts/package.sh [--install]
+# Builds an ad-hoc signed Narsil.app into ./dist.   Usage: scripts/package.sh [--install | version]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="$ROOT/dist/Narsil.app"
+
+VERSION="0.1.0"
+if [[ -n "${1:-}" && "${1:-}" != "--install" ]]; then VERSION="$1"; fi
 
 cd "$ROOT"
 swift build -c release
 BIN_DIR="$(swift build -c release --show-bin-path)"
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
-cp Resources/AppIcon.icns "$APP_DIR/Contents/Resources/"
+cp Resources/AppIcon.icns LICENSE THIRD_PARTY_NOTICES.md "$APP_DIR/Contents/Resources/"
+cp -R LICENSES "$APP_DIR/Contents/Resources/"
 cp "$BIN_DIR/Console" "$APP_DIR/Contents/MacOS/Console"
 find "$BIN_DIR" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$APP_DIR/Contents/Resources/" \;
 
@@ -24,8 +28,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>CFBundleExecutable</key><string>Console</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>0.1.0</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$VERSION</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -40,5 +44,13 @@ if [[ "${1:-}" == "--install" ]]; then
     # One copy only, or Spotlight may start the one in the build folder.
     rm -rf "$APP_DIR"
     APP_DIR=/Applications/Narsil.app
+else
+    # The disk image and the archive for releases.
+    STAGE="$(mktemp -d)"
+    trap 'rm -rf "$STAGE"' EXIT
+    cp -R "$APP_DIR" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    hdiutil create -quiet -ov -volname Narsil -srcfolder "$STAGE" -format UDZO "$ROOT/dist/Narsil-$VERSION.dmg"
+    ditto -c -k --keepParent "$APP_DIR" "$ROOT/dist/Narsil-$VERSION.zip"
 fi
 echo "Built: $APP_DIR"

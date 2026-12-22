@@ -31,7 +31,7 @@ public struct Session: Identifiable, Codable, Equatable, Sendable {
     /// Asks the agent for the folder's latest conversation until its id is known.
     public var continuesLatest: Bool
 
-    public var title: String { "\(kind == .claude ? "Claude" : kind.agent?.name ?? "Терминал") \(number)" }
+    public var title: String { "\(kind == .claude ? "Claude" : kind.agent?.name ?? "Terminal") \(number)" }
 }
 
 public struct Workspace: Codable, Equatable, Sendable {

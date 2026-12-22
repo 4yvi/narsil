@@ -29,7 +29,17 @@ final class AppModel {
     private var workspaceFile: URL { home.appending(path: "workspace.json") }
     private var statusFolder: URL { home.appending(path: "status") }
 
+    /// Invented projects for screenshots; nothing is read, started or saved.
+    let demo = Demo.fromArguments()
+
     init() {
+        if let demo {
+            workspace = demo.workspace
+            statuses = demo.statuses
+            titles = demo.titles
+            usage = Demo.usage
+            return
+        }
         workspace = Workspace.load(from: home.appending(path: "workspace.json"))
         watchStatuses()
         refreshUsage()
@@ -50,7 +60,7 @@ final class AppModel {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Добавить"
+        panel.prompt = "Add"
         guard panel.runModal() == .OK else { return }
         for url in panel.urls {
             change { $0.addProject(path: url.path) }
@@ -77,13 +87,14 @@ final class AppModel {
     }
 
     private func readTitle(_ id: UUID) {
+        guard demo == nil else { return }
         guard let title = terminals[id]?.title, titles[id] != title else { return }
         titles[id] = title
     }
 
     func showInFinder(_ project: Project) {
         if !NSWorkspace.shared.open(URL(fileURLWithPath: project.path)) {
-            failure = "Не удалось открыть папку \(project.path)"
+            failure = "Could not open the folder \(project.path)"
         }
     }
 
@@ -126,6 +137,11 @@ final class AppModel {
     /// Starts the tab's process the first time the tab is shown.
     func terminal(for session: Session) -> Terminal? {
         if let terminal = terminals[session.id] { return terminal }
+        if let demo {
+            let terminal = Terminal(demoOutput: demo.output(of: session.id))
+            terminals[session.id] = terminal
+            return terminal
+        }
         guard let project = workspace.projects.first(where: { $0.id == session.projectID }) else { return nil }
         let command = session.kind.agent?.command(for: session)
         let id = session.id
@@ -247,10 +263,11 @@ final class AppModel {
 
     private func change(_ edit: (inout Workspace) -> Void) {
         edit(&workspace)
+        guard demo == nil else { return }
         do {
             try workspace.save(to: workspaceFile)
         } catch {
-            failure = "Не удалось сохранить список проектов: \(error.localizedDescription)"
+            failure = "Could not save the list of projects: \(error.localizedDescription)"
         }
     }
 }

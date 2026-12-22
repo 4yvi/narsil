@@ -54,7 +54,7 @@ struct TabItem: View {
                 .contentShape(.rect)
             }
             .help(title)
-            Button("Закрыть \(title)", systemImage: "xmark") { model.close(session.id) }
+            Button("Close \(title)", systemImage: "xmark") { model.close(session.id) }
                 .labelStyle(.iconOnly)
                 .font(.caption)
                 .foregroundStyle(.secondary)

@@ -15,7 +15,7 @@ struct Sidebar: View {
                 .padding(10)
             }
             UsageView()
-            Button("Добавить папку", systemImage: "folder.badge.plus") { model.chooseFolder() }
+            Button("Add Folder", systemImage: "folder.badge.plus") { model.chooseFolder() }
                 .buttonStyle(.glass)
                 .padding(10)
         }
@@ -42,8 +42,8 @@ struct ProjectRows: View {
         }
         .help(project.path)
         .contextMenu {
-            Button("Показать в Finder") { model.showInFinder(project) }
-            Button("Убрать из списка") { model.removeProject(project.id) }
+            Button("Show in Finder") { model.showInFinder(project) }
+            Button("Remove from List") { model.removeProject(project.id) }
         }
         .padding(.top, 8)
 
@@ -58,7 +58,7 @@ struct ProjectRows: View {
                 ShortcutHint(session: session)
             }
             .padding(.leading, 14)
-            .contextMenu { Button("Закрыть вкладку") { model.close(session.id) } }
+            .contextMenu { Button("Close Tab") { model.close(session.id) } }
         }
     }
 }
@@ -69,18 +69,18 @@ struct FolderButtons: View {
     let project: Project
 
     var body: some View {
-        Button("Открыть \(project.name) в Finder", systemImage: "folder") {
+        Button("Open \(project.name) in Finder", systemImage: "folder") {
             model.showInFinder(project)
         }
         .labelStyle(.iconOnly)
         .frame(width: 22, height: 22)
         .contentShape(.rect)
-        .help("Открыть в Finder")
-        Button("Новый терминал в \(project.name)", systemImage: "plus") { model.add(.shell, to: project.id) }
+        .help("Open in Finder")
+        Button("New terminal in \(project.name)", systemImage: "plus") { model.add(.shell, to: project.id) }
             .labelStyle(.iconOnly)
             .frame(width: 22, height: 22)
             .contentShape(.rect)
-            .help("Новый терминал")
+            .help("New terminal")
     }
 }
 

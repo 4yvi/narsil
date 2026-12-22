@@ -1,40 +1,91 @@
+<img src="docs/icon.png" width="128" alt="">
+
 # Narsil
 
-Нативная консоль для macOS под Claude Code, Codex и OpenCode. Название по перекованному мечу из «Властелина колец».
+[![CI](https://github.com/4yvi/narsil/actions/workflows/ci.yml/badge.svg)](https://github.com/4yvi/narsil/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- Папки проектов в боковой панели, в каждой обычные терминалы; у папки кнопки «открыть в Finder» и «новый терминал».
-- Вкладки всех папок всегда сверху. Название как в Ghostty: папка, пока ничего не запущено, иначе то, как называет себя программа.
-- Внизу боковой панели лимиты подписок («Claude Code usage», «Codex usage», «OpenCode usage»): при запуске и после работы агента в Narsil, не чаще раза в минуту у каждого. Блок виден, только если лимиты удалось получить.
-- ⌘+клик открывает ссылку; по пути к файлу показывает его в Finder.
-- Двойной клик по пустому месту верхней кромки разворачивает окно (по настройке macOS).
-- Запустили в терминале `claude`, `codex` или `opencode`, и вкладка получает значок агента. Пока он работает, значок двигается и крутится спиннер, на вопрос показан «?», по готовности галочка.
-- Уведомление и бейдж в Dock, когда вкладка не перед глазами.
-- После перезапуска вкладки на месте, разговоры агентов продолжаются.
+A native macOS terminal for working with coding agents: Claude Code, Codex and OpenCode. Every tab shows what its agent is doing. Written in SwiftUI with Liquid Glass. English | [Русский](README.ru.md)
 
-Клавиши: ⌘1–9 переключение на любой терминал из боковой панели, ⌘T новый терминал, ⌘N новый с Claude Code, ⌘O добавить папку, ⌘W закрыть вкладку, ⌃⌘S боковая панель.
+> Early development. Claude Code support is used daily; Codex and OpenCode have seen less testing, see [Agents](#agents).
 
-## Подключение агентов
+![Narsil with a Claude Code tab](docs/screenshots/claude.png)
+
+## Features
+
+- **Projects** in the sidebar, each with any number of terminals. Open a folder in Finder or add a terminal with one click.
+- **Tabs of all folders** stay on top, ⌘1–9 jump to any of them. A tab is named after its folder, or after the program running in it.
+- **Agents are noticed on their own**: type `claude`, `codex` or `opencode` and the tab gets the agent's mark.
+- **Status on every tab**: a spinner while the agent works, "?" when it needs you, a tick when it is done.
+- **Notifications** and a Dock badge when a tab that needs you is not in front.
+- **Plan limits** at the foot of the sidebar: session, week and per-model, with the time they reset. A bar turns red at 90%.
+- **Restored after a restart**: the same folders and tabs, and the agents resume their conversations.
+- **Links**: ⌘-click opens a web address; a file path is shown in Finder.
+- A colour palette made to be read on a dark window.
+
+## Statuses
+
+![Every agent in every status](docs/screenshots/statuses.gif)
+
+## More screenshots
+
+| OpenCode asks for permission | Codex is done |
+| --- | --- |
+| ![OpenCode](docs/screenshots/opencode.png) | ![Codex](docs/screenshots/codex.png) |
+
+| A plain terminal |
+| --- |
+| ![Terminal](docs/screenshots/terminal.png) |
+
+Screenshots use invented data: `Narsil.app/Contents/MacOS/Console --demo`.
+
+## Install
+
+Requires macOS 26 or later and Xcode 26 or later. There are no releases yet: build from source.
+
 ```sh
-scripts/install-hooks.py            # добавить (с копией файлов настроек, чужие хуки остаются)
-scripts/install-hooks.py --remove   # убрать
+git clone https://github.com/4yvi/narsil.git
+cd narsil
+scripts/package.sh --install   # /Applications/Narsil.app
+scripts/install-hooks.py       # connect the agents you have
 ```
-Ставится только то, что есть на компьютере; всё это ничего не делает вне терминалов Narsil (без переменной `NARSIL_STATUS`). После установки нового агента запустите скрипт ещё раз.
 
-| Агент | Что ставится | Лимиты | Проверено |
-|---|---|---|---|
-| Claude Code | хуки в `~/.claude/settings.json` | `claude -p /usage`, модель не вызывается | на подписке Pro |
-| Codex | хуки в `~/.codex/hooks.json`; один раз подтвердить в Codex командой `/hooks` | `codex app-server`, нужен вход через ChatGPT | хуки: Codex 0.179.0 с заглушкой вместо сервера; лимиты не проверены (нет подписки) |
-| OpenCode 2 | плагин интерфейса `~/.config/opencode/plugins/narsil/` | только подписка Go: положите ключ в `~/Library/Application Support/Narsil/opencode-go.key` | 2.4.1 на бесплатной модели; лимиты не проверены (нет подписки) |
-
-## Сборка
-macOS 26, Xcode 26 или новее.
+The app is ad-hoc signed (no paid Apple Developer ID). If macOS blocks a downloaded build, run:
 
 ```sh
-swift test
-scripts/package.sh --install   # /Applications/Narsil.app (без --install остаётся в dist/)
+xattr -dr com.apple.quarantine /Applications/Narsil.app
 ```
 
-## Как устроено
-- `Sources/ConsoleCore`: проекты, вкладки, разбор отчётов агентов и лимитов, команды продолжения. Без UI, с тестами.
-- `Sources/Console`: SwiftUI; `TerminalView.swift` держит процесс вкладки, пока вкладка открыта.
-- Данные: `~/Library/Application Support/Narsil` (`workspace.json`, `status/`).
+## Agents
+
+`scripts/install-hooks.py` changes only what is needed for the agents found on your Mac, keeps your own hooks and copies each settings file before changing it. `--remove` undoes it. Everything it installs does nothing outside Narsil: only its terminals set `NARSIL_STATUS`. Run it again after installing another agent.
+
+| Agent | What is installed | Plan limits | Tested with |
+| --- | --- | --- | --- |
+| Claude Code | hooks in `~/.claude/settings.json` | `claude -p /usage`, no model is called | a Pro subscription |
+| Codex | hooks in `~/.codex/hooks.json`; trust them once with `/hooks` | `codex app-server`, needs a ChatGPT sign-in | hooks with Codex 0.179 against a stub server; **limits are untested** |
+| OpenCode 2 | a TUI plugin in `~/.config/opencode/plugins/narsil/` | OpenCode Go only: put your key in `~/Library/Application Support/Narsil/opencode-go.key` | 2.4.1 with a free model; **limits are untested** |
+
+Reports of what breaks with Codex and OpenCode are especially welcome.
+
+## Privacy
+
+No accounts and no analytics. Narsil keeps its list of folders and tabs in `~/Library/Application Support/Narsil`. To show plan limits it runs the agents' own commands at launch and after they work, at most once a minute; for OpenCode Go it calls `opencode.ai` with the key you gave it.
+
+## Keys
+
+| Keys | |
+| --- | --- |
+| ⌘1–9 | go to a tab |
+| ⌘T / ⌘N | new terminal / new Claude Code |
+| ⌘O | add a folder |
+| ⌘W | close the tab |
+| ⌃⌘S | show or hide the sidebar |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md).
+
+## License
+
+[MIT](LICENSE). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

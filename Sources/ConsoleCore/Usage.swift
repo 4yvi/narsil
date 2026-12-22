@@ -7,6 +7,12 @@ public enum Usage {
         public let title: String
         public let usedPercentage: Double
         public let resetsAt: Date?
+
+        public init(title: String, usedPercentage: Double, resetsAt: Date?) {
+            self.title = title
+            self.usedPercentage = usedPercentage
+            self.resetsAt = resetsAt
+        }
     }
 
     /// Asks without calling a model. No hooks, no MCP servers and nothing saved: it must leave no trace.

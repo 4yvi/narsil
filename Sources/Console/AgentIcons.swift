@@ -158,14 +158,14 @@ private struct Spinner: View {
         switch agent {
         case .claude: ["·", "✢", "✳", "∗", "✻", "✽"]
         case .codex: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-        case .opencode: ["■⬝⬝", "⬝■⬝", "⬝⬝■", "⬝■⬝"]
+        case .opencode: ["▪▫▫", "▫▪▫", "▫▫▪", "▫▪▫"]
         }
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.15)) { timeline in
             Text(symbols[animationFrame(at: timeline.date) % symbols.count])
-                .font(.system(size: agent == .opencode ? 7 : 12, weight: .bold, design: .monospaced))
+                .font(.system(size: agent == .opencode ? 9 : 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(Theme.tint(agent))
                 .frame(minWidth: 14)
                 .fixedSize()

@@ -1,5 +1,4 @@
 import ConsoleCore
-import ConsoleCore
 import SwiftTerm
 import SwiftUI
 
@@ -39,10 +38,10 @@ enum Theme {
 extension SessionStatus {
     var title: String {
         switch self {
-        case .idle: "открыт"
-        case .working: "работает"
-        case .waiting: "ждёт вас"
-        case .done: "готово"
+        case .idle: "open"
+        case .working: "working"
+        case .waiting: "needs you"
+        case .done: "done"
         }
     }
 }

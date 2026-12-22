@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         // Notifications need a bundle; `swift run` has none.
-        guard Bundle.main.bundleIdentifier != nil else { return }
+        guard Bundle.main.bundleIdentifier != nil, model?.demo == nil, Demo.fromArguments() == nil else { return }
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
@@ -41,7 +41,7 @@ struct ConsoleApp: App {
 
     var body: some Scene {
         Window("Narsil", id: "main") {
-            RootView()
+            MainView()
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 820, minHeight: 500)
@@ -51,22 +51,38 @@ struct ConsoleApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Новый Claude Code") { model.add(.claude) }.keyboardShortcut("n")
-                Button("Новый терминал") { model.add(.shell) }.keyboardShortcut("t")
-                Button("Добавить папку…") { model.chooseFolder() }.keyboardShortcut("o")
+                Button("New Claude Code") { model.add(.claude) }.keyboardShortcut("n")
+                Button("New Terminal") { model.add(.shell) }.keyboardShortcut("t")
+                Button("Add Folder…") { model.chooseFolder() }.keyboardShortcut("o")
                 Divider()
-                Button("Закрыть вкладку") {
+                Button("Close Tab") {
                     if let id = model.workspace.selectedSession { model.close(id) } else { NSApp.keyWindow?.close() }
                 }
                 .keyboardShortcut("w")
             }
             // Its "Close" would take ⌘W from the tabs.
             CommandGroup(replacing: .saveItem) {}
-            CommandMenu("Вкладки") {
+            CommandMenu("Tabs") {
                 ForEach(1...9, id: \.self) { number in
-                    Button("Вкладка \(number)") { model.selectTab(at: number - 1) }
+                    Button("Tab \(number)") { model.selectTab(at: number - 1) }
                         .keyboardShortcut(KeyEquivalent(Character("\(number)")))
                 }
+            }
+        }
+    }
+}
+
+/// The window's content; the demo mode may show the sheet of icons instead, and sets the size for screenshots.
+struct MainView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.demo?.scene == .statuses {
+            StatusSheet()
+        } else {
+            RootView().task {
+                guard model.demo != nil else { return }
+                NSApp.windows.first { $0.isVisible }?.setContentSize(NSSize(width: 1440, height: 940))
             }
         }
     }
@@ -89,7 +105,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .overlay(alignment: .topLeading) {
-            Button("Боковая панель", systemImage: "sidebar.leading") {
+            Button("Sidebar", systemImage: "sidebar.leading") {
                 withAnimation { model.showSidebar.toggle() }
             }
             .labelStyle(.iconOnly)
@@ -103,7 +119,7 @@ struct RootView: View {
         .ignoresSafeArea(.container, edges: .top)
         .background(alignment: .top) { TitleBarArea().frame(height: 48).ignoresSafeArea() }
         .background(Theme.windowGradient.ignoresSafeArea())
-        .alert("Что-то пошло не так", isPresented: Binding(get: { model.failure != nil },
+        .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {
             Button("OK") {}
         } message: {
@@ -123,15 +139,15 @@ struct Content: View {
                     SessionView(session: session).id(session.id)
                 } else {
                     ContentUnavailableView(project.name, systemImage: "terminal",
-                                           description: Text("⌘T откроет терминал"))
+                                           description: Text("⌘T opens a terminal"))
                         .frame(maxHeight: .infinity)
                 }
             }
         } else {
             ContentUnavailableView {
-                Label("Добавьте папку проекта", systemImage: "folder.badge.plus")
+                Label("Add a project folder", systemImage: "folder.badge.plus")
             } actions: {
-                Button("Добавить папку…") { model.chooseFolder() }.buttonStyle(.glassProminent)
+                Button("Add Folder…") { model.chooseFolder() }.buttonStyle(.glassProminent)
             }
         }
     }
@@ -152,8 +168,8 @@ struct SessionView: View {
                 .overlay(alignment: .bottom) {
                     if model.exited.contains(session.id) {
                         HStack(spacing: 12) {
-                            Text("Процесс завершён")
-                            Button("Запустить снова") {
+                            Text("Process ended")
+                            Button("Run Again") {
                                 model.restart(session.id)
                                 generation += 1
                             }

@@ -21,12 +21,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         super.init()
         view.processDelegate = self
         view.directory = { [weak self] in self?.workingDirectory }
-        view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        view.nativeBackgroundColor = Theme.terminalBackground
-        view.nativeForegroundColor = NSColor(white: 0.90, alpha: 1)
-        view.installColors(Theme.palette)
-        view.caretColor = Theme.cursor
-        view.selectedTextBackgroundColor = Theme.selection
+        applyLook()
 
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         environment["NARSIL_STATUS"] = statusFile.path
@@ -43,6 +38,24 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
                           currentDirectory: directory)
         // Typed into the shell, so that the tab stays a terminal after the program ends.
         if let command { view.send(txt: command + "\n") }
+    }
+
+    /// A terminal of the demo mode: it shows the text and starts nothing.
+    init(demoOutput: String) {
+        onExit = {}
+        onTitle = {}
+        super.init()
+        applyLook()
+        view.feed(text: demoOutput.replacingOccurrences(of: "\n", with: "\r\n"))
+    }
+
+    private func applyLook() {
+        view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        view.nativeBackgroundColor = Theme.terminalBackground
+        view.nativeForegroundColor = NSColor(white: 0.90, alpha: 1)
+        view.installColors(Theme.palette)
+        view.caretColor = Theme.cursor
+        view.selectedTextBackgroundColor = Theme.selection
     }
 
     /// The shell itself has the keyboard: whatever it ran has ended.
