@@ -93,3 +93,15 @@ import Testing
     #expect(FileLink.resolve("missing.swift", in: folder.path) == nil)
     #expect(FileLink.resolve("https://example.com", in: folder.path) == nil)
 }
+
+@Test func limitsComeFromTheStatusLine() throws {
+    let both = #"{"rate_limits":{"five_hour":{"used_percentage":42.5,"resets_at":2000},"seven_day":{"used_percentage":7,"resets_at":9000}}}"#
+    let first = try #require(Limits(data: Data(both.utf8)))
+    #expect(first.fiveHour?.used(at: Date(timeIntervalSince1970: 1000)) == 42.5)
+    #expect(first.fiveHour?.used(at: Date(timeIntervalSince1970: 3000)) == 0)
+    let weekOnly = #"{"rate_limits":{"seven_day":{"used_percentage":8,"resets_at":9000}}}"#
+    let second = try #require(Limits(data: Data(weekOnly.utf8)))
+    #expect(second.merged(over: first).fiveHour == first.fiveHour)
+    #expect(second.merged(over: first).sevenDay?.usedPercentage == 8)
+    #expect(Limits(data: Data(#"{"model":{}}"#.utf8)) == nil)
+}

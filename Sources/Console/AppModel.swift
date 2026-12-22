@@ -9,11 +9,15 @@ final class AppModel {
     private(set) var statuses: [UUID: SessionStatus] = [:]
     private(set) var exited: Set<UUID> = []
     private var titles: [UUID: String] = [:]
+    private(set) var limits: Limits?
+    /// When Claude Code last reported the limits.
+    private(set) var limitsDate: Date?
     var showSidebar = true
     var failure: String?
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
     @ObservationIgnored private var reports: [UUID: Data] = [:]
+    @ObservationIgnored private var limitsChecked = Date.distantPast
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
 
     /// `CONSOLE_HOME` keeps a test run away from the real workspace.
@@ -25,10 +29,12 @@ final class AppModel {
     init() {
         workspace = Workspace.load(from: home.appending(path: "workspace.json"))
         watchStatuses()
+        readLimits()
         // Claude Code can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.noticeEndedClaude()
+                self?.readLimits()
                 self?.terminals.keys.forEach { self?.readTitle($0) }
             }
         }
@@ -181,6 +187,19 @@ final class AppModel {
             }
         }
         NSApp.dockTile.badgeLabel = badge
+    }
+
+    /// Written by the status line of every Claude Code in Pult; shown at most once a minute.
+    private func readLimits() {
+        // Until there is something to show, look each time.
+        guard limits == nil || Date.now.timeIntervalSince(limitsChecked) >= 60 else { return }
+        let file = home.appending(path: "limits.json")
+        guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+              date != limitsDate, let data = try? Data(contentsOf: file), let report = Limits(data: data)
+        else { return }
+        limitsChecked = .now
+        limitsDate = date
+        limits = report.merged(over: limits)
     }
 
     /// Only tabs that have reported: before that Claude Code may still be starting.
