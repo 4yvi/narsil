@@ -121,14 +121,9 @@ struct Content: View {
                 if let session = model.workspace.currentSession {
                     SessionView(session: session).id(session.id)
                 } else {
-                    ContentUnavailableView {
-                        Label(project.name, systemImage: "terminal")
-                    } description: {
-                        Text("Вкладок пока нет")
-                    } actions: {
-                        NewSessionButtons()
-                    }
-                    .frame(maxHeight: .infinity)
+                    ContentUnavailableView(project.name, systemImage: "terminal",
+                                           description: Text("⌘T откроет терминал"))
+                        .frame(maxHeight: .infinity)
                 }
             }
         } else {

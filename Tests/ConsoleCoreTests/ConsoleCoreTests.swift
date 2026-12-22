@@ -47,17 +47,29 @@ import Testing
     #expect(status(#"{"hook_event_name":"Notification","notification_type":"auth_success"}"#) == nil)
     #expect(status(#"{"hook_event_name":"Notification","notification_type":"idle_prompt"}"#) == .done)
     #expect(status(#"{"hook_event_name":"Stop"}"#) == .done)
+    #expect(status(#"{"hook_event_name":"SessionStart"}"#) == .idle)
 }
 
-@Test func commandResumesAndQuotes() throws {
+@Test func terminalTurnsIntoClaudeAndBack() throws {
     var workspace = Workspace()
     let project = workspace.addProject(path: "/tmp/a")
-    let addedsession = workspace.addSession(.claude, to: project.id, continuesLatest: true)
-    let session = try #require(addedsession)
-    let settings = URL(fileURLWithPath: "/tmp/it's here/s.json")
-    #expect(ClaudeCode.command(for: session, settingsFile: settings)
-        == #"exec claude --settings '/tmp/it'\''s here/s.json' --continue"#)
-    workspace.setConversation("abc", of: session.id)
+    let added = workspace.addSession(.shell, to: project.id)
+    let session = try #require(added)
+    workspace.claudeStarted(in: session.id)
+    #expect(workspace.currentSession?.title == "Claude 1")
+    workspace.setConversation("it's", of: session.id)
     let resumed = try #require(workspace.currentSession)
-    #expect(ClaudeCode.command(for: resumed, settingsFile: settings).hasSuffix("--resume 'abc'"))
+    #expect(ClaudeCode.command(for: resumed) == #"claude --resume 'it'\''s'"#)
+    workspace.claudeEnded(in: session.id)
+    #expect(workspace.currentSession?.kind == .shell)
+    #expect(workspace.currentSession?.conversation == nil)
+}
+
+@Test func shortcutsFollowTheSidebar() {
+    var workspace = Workspace()
+    let a = workspace.addProject(path: "/tmp/a")
+    let b = workspace.addProject(path: "/tmp/b")
+    let second = workspace.addSession(.shell, to: b.id)
+    let first = workspace.addSession(.shell, to: a.id)
+    #expect(workspace.orderedSessions.map(\.id) == [first?.id, second?.id])
 }

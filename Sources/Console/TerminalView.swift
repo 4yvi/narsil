@@ -9,7 +9,8 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
     private let onExit: () -> Void
 
-    init(directory: String, command: String?, onExit: @escaping () -> Void) {
+    /// `statusFile` is where the hooks of a Claude Code started here report to.
+    init(directory: String, statusFile: URL, command: String?, onExit: @escaping () -> Void) {
         self.onExit = onExit
         super.init()
         view.processDelegate = self
@@ -18,16 +19,23 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.nativeForegroundColor = NSColor(white: 0.90, alpha: 1)
 
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
+        environment["PULT_STATUS"] = statusFile.path
         environment["TERM"] = "xterm-256color"
         environment["COLORTERM"] = "truecolor"
         environment["TERM_PROGRAM"] = "Pult"
         if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
         let shell = environment["SHELL"] ?? "/bin/zsh"
         // An app started from Finder has a bare PATH; the login shell finds `claude`.
-        view.startProcess(executable: shell,
-                          args: command.map { ["-l", "-i", "-c", $0] } ?? ["-l"],
+        view.startProcess(executable: shell, args: ["-l"],
                           environment: environment.map { "\($0.key)=\($0.value)" },
                           currentDirectory: directory)
+        // Typed into the shell, so that the tab stays a terminal after the program ends.
+        if let command { view.send(txt: command + "\n") }
+    }
+
+    /// The shell itself has the keyboard: whatever it ran has ended.
+    var isAtPrompt: Bool {
+        view.process.running && tcgetpgrp(view.process.childfd) == view.process.shellPid
     }
 
     /// An interactive shell ignores SIGTERM, so the whole group gets a hang-up, as when a window closes.

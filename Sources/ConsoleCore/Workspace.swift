@@ -17,11 +17,11 @@ public enum SessionKind: String, Codable, Sendable {
     case shell, claude
 }
 
-/// One tab. What runs in it is not stored, only what is needed to start it again.
+/// One tab: a shell, and whether Claude Code runs in it. Only what is needed to start it again is stored.
 public struct Session: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let projectID: UUID
-    public let kind: SessionKind
+    public var kind: SessionKind
     public let number: Int
     /// The conversation of Claude Code, known once it has something to resume.
     public var conversation: String?
@@ -43,6 +43,9 @@ public struct Workspace: Codable, Equatable, Sendable {
     public var currentProject: Project? { projects.first { $0.id == selectedProject } }
 
     public func sessions(of project: UUID) -> [Session] { sessions.filter { $0.projectID == project } }
+
+    /// Every tab in the order of the sidebar; ⌘1–9 count along it.
+    public var orderedSessions: [Session] { projects.flatMap { sessions(of: $0.id) } }
 
     /// The same folder is never listed twice.
     @discardableResult
@@ -84,7 +87,8 @@ public struct Workspace: Codable, Equatable, Sendable {
     public mutating func addSession(_ kind: SessionKind, to project: UUID,
                                     continuesLatest: Bool = false) -> Session? {
         guard projects.contains(where: { $0.id == project }) else { return nil }
-        let number = (sessions(of: project).filter { $0.kind == kind }.map(\.number).max() ?? 0) + 1
+        // Counted across kinds: a terminal turns into Claude and back, and keeps its number.
+        let number = (sessions(of: project).map(\.number).max() ?? 0) + 1
         let session = Session(id: UUID(), projectID: project, kind: kind, number: number,
                               conversation: nil, continuesLatest: continuesLatest)
         sessions.append(session)
@@ -107,6 +111,20 @@ public struct Workspace: Codable, Equatable, Sendable {
     public mutating func setConversation(_ conversation: String, of id: UUID) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[index].conversation = conversation
+    }
+
+    /// Claude Code was noticed in the tab.
+    public mutating func claudeStarted(in id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].kind = .claude
+    }
+
+    /// Back to a plain terminal: nothing to resume after a restart.
+    public mutating func claudeEnded(in id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].kind = .shell
+        sessions[index].conversation = nil
+        sessions[index].continuesLatest = false
     }
 
     public static func load(from url: URL) -> Workspace {

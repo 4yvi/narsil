@@ -56,13 +56,11 @@ struct ProjectRows: View {
             SidebarRow(isSelected: model.workspace.selectedSession == session.id) {
                 model.select(session: session.id)
             } label: {
-                SessionIcon(kind: session.kind).frame(width: 20)
+                SessionIcon(session: session).frame(width: 20)
                 Text(session.title).lineLimit(1)
                 Spacer()
-                if let status = model.statuses[session.id] {
-                    Text(status.title).font(.caption).foregroundStyle(status.tint)
-                    StatusDot(status: status)
-                }
+                StatusMark(status: model.statuses[session.id])
+                ShortcutHint(session: session)
             }
             .padding(.leading, 14)
             .contextMenu { Button("Закрыть вкладку") { model.close(session.id) } }
@@ -81,12 +79,20 @@ struct NewSessionButtons: View {
     }
 }
 
-struct SessionIcon: View {
-    let kind: SessionKind
+/// The key that brings this tab forward; only the first nine have one.
+struct ShortcutHint: View {
+    @Environment(AppModel.self) private var model
+    let session: Session
 
     var body: some View {
-        Image(systemName: kind == .claude ? "sparkle" : "terminal")
-            .foregroundStyle(kind == .claude ? .orange : .secondary)
+        if let index = model.workspace.orderedSessions.firstIndex(where: { $0.id == session.id }), index < 9 {
+            Text("⌘\(index + 1)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(Color.white.opacity(0.07), in: .rect(cornerRadius: 5))
+        }
     }
 }
 

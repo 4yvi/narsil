@@ -24,6 +24,10 @@ final class AppModel {
     init() {
         workspace = Workspace.load(from: home.appending(path: "workspace.json"))
         watchStatuses()
+        // Claude Code can be quit, or die, without saying so.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noticeEndedClaude() }
+        }
     }
 
     // MARK: Projects and tabs
@@ -35,10 +39,22 @@ final class AppModel {
         panel.allowsMultipleSelection = true
         panel.prompt = "Добавить"
         guard panel.runModal() == .OK else { return }
-        for url in panel.urls { change { $0.addProject(path: url.path) } }
+        for url in panel.urls {
+            change { $0.addProject(path: url.path) }
+            openFirstTerminal()
+        }
     }
 
-    func select(project: UUID) { change { $0.select(project: project) } }
+    func select(project: UUID) {
+        change { $0.select(project: project) }
+        openFirstTerminal()
+    }
+
+    /// A folder never shows up empty.
+    private func openFirstTerminal() {
+        guard let project = workspace.selectedProject, workspace.sessions(of: project).isEmpty else { return }
+        add(.shell, to: project)
+    }
 
     func select(session: UUID) {
         change { $0.select(session: session) }
@@ -47,8 +63,7 @@ final class AppModel {
     }
 
     func selectTab(at index: Int) {
-        guard let project = workspace.selectedProject else { return }
-        let tabs = workspace.sessions(of: project)
+        let tabs = workspace.orderedSessions
         if tabs.indices.contains(index) { select(session: tabs[index].id) }
     }
 
@@ -81,21 +96,9 @@ final class AppModel {
     func terminal(for session: Session) -> Terminal? {
         if let terminal = terminals[session.id] { return terminal }
         guard let project = workspace.projects.first(where: { $0.id == session.projectID }) else { return nil }
-        var command: String?
-        if session.kind == .claude {
-            do {
-                let settings = home.appending(path: "hooks/\(session.id).json")
-                try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(),
-                                                        withIntermediateDirectories: true)
-                try ClaudeCode.settings(statusFile: statusFile(session.id)).write(to: settings, options: .atomic)
-                command = ClaudeCode.command(for: session, settingsFile: settings)
-            } catch {
-                // Without the hooks the session still works, it only has no status.
-                command = "exec claude"
-            }
-        }
+        let command = session.kind == .claude ? ClaudeCode.command(for: session) : nil
         let id = session.id
-        let terminal = Terminal(directory: project.path, command: command) { [weak self] in
+        let terminal = Terminal(directory: project.path, statusFile: statusFile(id), command: command) { [weak self] in
             self?.exited.insert(id)
             self?.statuses[id] = nil
         }
@@ -123,6 +126,8 @@ final class AppModel {
     private func watchStatuses() {
         // Reports of an earlier run describe processes that are gone.
         try? FileManager.default.removeItem(at: statusFolder)
+        // Left by the first version, which passed hooks to each session.
+        try? FileManager.default.removeItem(at: home.appending(path: "hooks"))
         try? FileManager.default.createDirectory(at: statusFolder, withIntermediateDirectories: true)
         let descriptor = open(statusFolder.path, O_EVTONLY)
         guard descriptor >= 0 else { return }
@@ -135,10 +140,11 @@ final class AppModel {
     }
 
     private func readStatuses() {
-        for session in workspace.sessions where session.kind == .claude && terminals[session.id] != nil {
+        for session in workspace.sessions where terminals[session.id] != nil {
             guard let data = try? Data(contentsOf: statusFile(session.id)), reports[session.id] != data,
                   let event = HookEvent(data: data) else { continue }
             reports[session.id] = data
+            if session.kind != .claude { change { $0.claudeStarted(in: session.id) } }
             if event.startsConversation, let conversation = event.conversation,
                conversation != session.conversation {
                 change { $0.setConversation(conversation, of: session.id) }
@@ -146,9 +152,22 @@ final class AppModel {
             guard let status = event.status, statuses[session.id] != status else { continue }
             let previous = statuses[session.id]
             statuses[session.id] = status
-            if status == .waiting || (status == .done && previous == .working) { notify(session, status) }
+            if status == .waiting || (status == .done && previous == .working) {
+                if let current = workspace.sessions.first(where: { $0.id == session.id }) { notify(current, status) }
+            }
         }
         NSApp.dockTile.badgeLabel = badge
+    }
+
+    /// Only tabs that have reported: before that Claude Code may still be starting.
+    private func noticeEndedClaude() {
+        for id in Array(reports.keys) where terminals[id]?.isAtPrompt == true {
+            reports[id] = nil
+            statuses[id] = nil
+            try? FileManager.default.removeItem(at: statusFile(id))
+            change { $0.claudeEnded(in: id) }
+            NSApp.dockTile.badgeLabel = badge
+        }
     }
 
     /// Only when the session is not in front of the user.
@@ -157,7 +176,7 @@ final class AppModel {
               !NSApp.isActive || workspace.selectedSession != session.id else { return }
         let content = UNMutableNotificationContent()
         content.title = workspace.projects.first { $0.id == session.projectID }?.name ?? "Pult"
-        content.body = "\(session.title): \(status == .waiting ? "ждёт вас" : "готово")"
+        content.body = "\(session.title): \(status.title)"
         content.sound = .default
         content.userInfo = ["session": session.id.uuidString]
         UNUserNotificationCenter.current().add(

@@ -13,29 +13,10 @@ enum Theme {
 extension SessionStatus {
     var title: String {
         switch self {
+        case .idle: "открыт"
         case .working: "работает"
         case .waiting: "ждёт вас"
         case .done: "готово"
         }
-    }
-
-    var tint: Color {
-        switch self {
-        case .working: .cyan
-        case .waiting: .orange
-        case .done: Color(red: 0.36, green: 0.80, blue: 0.56)
-        }
-    }
-}
-
-struct StatusDot: View {
-    let status: SessionStatus?
-
-    var body: some View {
-        Circle()
-            .fill(status?.tint ?? Color.secondary.opacity(0.4))
-            .frame(width: 8, height: 8)
-            .help(status?.title ?? "")
-            .accessibilityLabel(status?.title ?? "")
     }
 }

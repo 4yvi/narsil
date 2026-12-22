@@ -34,6 +34,8 @@ PLIST
 
 codesign --force --sign - "$APP_DIR"
 if [[ "${1:-}" == "--install" ]]; then
+    # Removed first: writing over the files of a running app can crash it.
+    rm -rf /Applications/Pult.app
     ditto "$APP_DIR" /Applications/Pult.app
 fi
 echo "Built: $APP_DIR"

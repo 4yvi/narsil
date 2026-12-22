@@ -38,9 +38,10 @@ struct TabItem: View {
         HStack(spacing: 8) {
             Button { model.select(session: session.id) } label: {
                 HStack(spacing: 8) {
-                    SessionIcon(kind: session.kind)
+                    SessionIcon(session: session)
                     Text(session.title)
-                    if let status = model.statuses[session.id] { StatusDot(status: status) }
+                    StatusMark(status: model.statuses[session.id])
+                    ShortcutHint(session: session)
                 }
                 .contentShape(.rect)
             }
