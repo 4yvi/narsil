@@ -22,7 +22,7 @@ struct TabBar: View {
             GlassEffectContainer {
                 HStack(spacing: 8) {
                     FolderButtons(project: project, inTitleBar: true)
-                    KeepAwakeButton()
+                    KeepAwakeButton().hoverHighlight()
                 }
                 .buttonStyle(.glass)
             }
@@ -61,6 +61,7 @@ struct KeepAwakeButton: View {
 
 struct TabItem: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     let session: Session
 
     var body: some View {
@@ -81,11 +82,15 @@ struct TabItem: View {
                 .labelStyle(.iconOnly)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .frame(width: 18, height: 18)
+                .contentShape(.rect)
+                .hoverHighlight(cornerRadius: 9)
         }
         .buttonStyle(.plain)
         .fixedSize()
         .padding(.horizontal, 12)
         .frame(height: 30)
-        .background(isSelected ? Theme.selectedTabFill : Theme.tabFill, in: .capsule)
+        .background(Theme.tabFill(model.appearance.look(in: colorScheme), isSelected: isSelected), in: .capsule)
+        .hoverHighlight(cornerRadius: 15)
     }
 }

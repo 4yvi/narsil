@@ -12,7 +12,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     private let onTitle: () -> Void
     /// What the shell or the program last asked the window to be called.
     private var programTitle = ""
-    private var look: ColorScheme?
+    private var look: Look?
 
     /// `statusFile` is where the hooks of a Claude Code started here report to.
     init(directory: String, statusFile: URL, command: String?,
@@ -22,7 +22,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         super.init()
         view.processDelegate = self
         view.directory = { [weak self] in self?.workingDirectory }
-        applyLook(Self.systemScheme)
+        applyLook(Self.startingLook)
 
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         environment["NARSIL_STATUS"] = statusFile.path
@@ -32,7 +32,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         environment["FORCE_HYPERLINK"] = "1"
         environment["TERM_PROGRAM"] = "Narsil"
         // Tells programs that ask whether the background is light.
-        environment["COLORFGBG"] = Self.systemScheme == .light ? "0;15" : "15;0"
+        environment["COLORFGBG"] = Self.startingLook == .light ? "0;15" : "15;0"
         if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
         let shell = environment["SHELL"] ?? "/bin/zsh"
         // An app started from Finder has a bare PATH; the login shell finds `claude`.
@@ -48,18 +48,21 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         onExit = {}
         onTitle = {}
         super.init()
-        applyLook(Self.systemScheme)
+        applyLook(Self.startingLook)
         view.feed(text: demoOutput.replacingOccurrences(of: "\n", with: "\r\n"))
     }
 
-    private static var systemScheme: ColorScheme {
-        NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? .light : .dark
+    /// The look before the view is on screen and can tell its own.
+    private static var startingLook: Look {
+        let chosen = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system
+        let isLight = NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+        return chosen.look(in: isLight ? .light : .dark)
     }
 
-    func applyLook(_ scheme: ColorScheme) {
-        guard scheme != look else { return }
-        look = scheme
-        let colors = Theme.terminal(scheme)
+    func applyLook(_ new: Look) {
+        guard new != look else { return }
+        look = new
+        let colors = Theme.terminal(new)
         view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         view.nativeBackgroundColor = colors.background
         view.nativeForegroundColor = colors.foreground
@@ -67,7 +70,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.caretColor = colors.cursor
         view.selectedTextBackgroundColor = colors.selection
         // Answers programs that ask whether the background is light, and tells the ones that subscribed.
-        view.updateColorScheme(scheme == .dark ? .dark : .light)
+        view.updateColorScheme(new == .light ? .light : .dark)
     }
 
     /// The shell itself has the keyboard: whatever it ran has ended.
@@ -123,13 +126,13 @@ final class LinkTerminalView: LocalProcessTerminalView {
 /// Puts the tab's terminal on screen and gives it the keyboard.
 struct TerminalPane: NSViewRepresentable {
     let terminal: Terminal
-    let colorScheme: ColorScheme
+    let look: Look
 
     func makeNSView(context: Context) -> NSView { NSView() }
 
     func updateNSView(_ container: NSView, context: Context) {
         let view = terminal.view
-        terminal.applyLook(colorScheme)
+        terminal.applyLook(look)
         guard view.superview !== container else { return }
         container.subviews.forEach { $0.removeFromSuperview() }
         view.frame = container.bounds

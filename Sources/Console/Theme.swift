@@ -36,7 +36,7 @@ enum Theme {
             0x59646b, 0xb3262f, 0x17663a, 0x734b00, 0x0f55a6, 0x6234ad, 0x0b6166, 0x3a4349
         ]))
 
-    static func terminal(_ scheme: ColorScheme) -> TerminalColors { scheme == .dark ? darkTerminal : lightTerminal }
+    static func terminal(_ look: Look) -> TerminalColors { look == .light ? lightTerminal : darkTerminal }
 
     private static func ansi(_ colors: [Int]) -> [SwiftTerm.Color] {
         // 8 bits per channel, stretched to the 16 that SwiftTerm takes.
@@ -67,23 +67,41 @@ enum Theme {
     }
     static let ready = adaptive(light: NSColor(red: 0.13, green: 0.55, blue: 0.27, alpha: 1),
                                 dark: NSColor(red: 0.40, green: 0.75, blue: 0.45, alpha: 1))
-    /// The sidebar and the tabs are nearly solid over the glass; the cards on the sidebar are faint.
-    static let sidebarTint = adaptive(light: NSColor(white: 1, alpha: 0.88), dark: NSColor(white: 0.02, alpha: 0.82))
-    static let tabFill = adaptive(light: NSColor(white: 1, alpha: 0.78), dark: NSColor(white: 0.07, alpha: 0.80))
-    static let selectedTabFill = adaptive(light: NSColor(white: 1, alpha: 1), dark: NSColor(white: 0.22, alpha: 0.95))
+    /// The sidebar and the tabs: faint over the solid dark window; over glass nearly solid, black in the clear
+    /// theme and white in the light one. The cards on the sidebar are faint.
+    static func sidebarTint(_ look: Look) -> SwiftUI.Color {
+        switch look {
+        case .light: .white.opacity(0.88)
+        case .dark: .black.opacity(0.45)
+        case .clear: SwiftUI.Color(white: 0.02, opacity: 0.82)
+        }
+    }
+    static func tabFill(_ look: Look, isSelected: Bool) -> SwiftUI.Color {
+        switch look {
+        case .light: .white.opacity(isSelected ? 1 : 0.78)
+        case .dark: .white.opacity(isSelected ? 0.12 : 0.04)
+        case .clear: SwiftUI.Color(white: isSelected ? 0.22 : 0.07, opacity: isSelected ? 0.95 : 0.80)
+        }
+    }
     static let cardFill = adaptive(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.04))
     static let cardRadius: CGFloat = 20
 }
 
-/// Light, dark, or whatever macOS is set to.
+/// How the window is drawn.
+enum Look {
+    case light, dark, clear
+}
+
+/// Light, dark, dark on see-through glass, or whichever of the first two macOS is set to.
 enum Appearance: String, CaseIterable {
-    case system, light, dark
+    case system, light, dark, clear
 
     var title: String {
         switch self {
         case .system: "Match System"
         case .light: "Light"
         case .dark: "Dark"
+        case .clear: "Clear"
         }
     }
     /// Nil leaves the choice to macOS.
@@ -91,8 +109,14 @@ enum Appearance: String, CaseIterable {
         switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)
-        case .dark: NSAppearance(named: .darkAqua)
+        // Clear is dark panels with white text, whatever macOS is set to.
+        case .dark, .clear: NSAppearance(named: .darkAqua)
         }
+    }
+
+    func look(in scheme: ColorScheme) -> Look {
+        if self == .clear { return .clear }
+        return scheme == .dark ? .dark : .light
     }
 }
 

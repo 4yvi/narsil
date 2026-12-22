@@ -17,6 +17,7 @@ struct Sidebar: View {
             UsageView()
             Button("Add Folder", systemImage: "folder.badge.plus") { model.chooseFolder() }
                 .buttonStyle(.glass)
+                .hoverHighlight(cornerRadius: 10)
                 .padding(10)
         }
     }
@@ -78,11 +79,13 @@ struct FolderButtons: View {
         .frame(width: 22, height: 22)
         .contentShape(.rect)
         .modifier(FolderCaption(text: "Open in Finder", inTitleBar: inTitleBar))
+        .hoverHighlight(cornerRadius: inTitleBar ? 8 : 6)
         Button("New terminal in \(project.name)", systemImage: "plus") { model.add(.shell, to: project.id) }
             .labelStyle(.iconOnly)
             .frame(width: 22, height: 22)
             .contentShape(.rect)
             .modifier(FolderCaption(text: "New terminal (⌘T)", inTitleBar: inTitleBar))
+            .hoverHighlight(cornerRadius: inTitleBar ? 8 : 6)
     }
 }
 
@@ -130,6 +133,7 @@ struct SidebarRow<Label: View>: View {
         }
         .buttonStyle(.plain)
         .background(isSelected ? Color.primary.opacity(0.1) : .clear, in: .rect(cornerRadius: 10))
+        .hoverHighlight(cornerRadius: 10)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -99,13 +99,15 @@ struct MainView: View {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let look = model.appearance.look(in: colorScheme)
         HStack(spacing: 0) {
             if model.showSidebar {
                 Sidebar()
                     .frame(width: 250)
-                    .glassEffect(.regular.tint(Theme.sidebarTint), in: .rect(cornerRadius: 22))
+                    .glassEffect(.regular.tint(Theme.sidebarTint(look)), in: .rect(cornerRadius: 22))
                     .padding(EdgeInsets(top: 52, leading: 10, bottom: 10, trailing: 0))
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
@@ -122,18 +124,30 @@ struct RootView: View {
             .font(.system(size: 15))
             .foregroundStyle(.secondary)
             .keyboardShortcut("s", modifiers: [.command, .control])
+            .frame(width: 28, height: 24)
+            .contentShape(.rect)
+            .hoverHighlight(cornerRadius: 7)
             .hint("Show or hide the sidebar (⌃⌘S)", alignment: .topLeading)
             .frame(height: 32)
-            .padding(.leading, 86)
+            .padding(.leading, 80)
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(alignment: .top) { TitleBarArea().frame(height: 48).ignoresSafeArea() }
-        .background(WindowBackdrop().ignoresSafeArea())
+        .background(backdrop(look).ignoresSafeArea())
         .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {
             Button("OK") {}
         } message: {
             Text(model.failure ?? "")
+        }
+    }
+
+    /// Glass in the light and the clear theme, a solid gradient in the dark one.
+    @ViewBuilder private func backdrop(_ look: Look) -> some View {
+        if look == .dark {
+            Theme.windowGradient
+        } else {
+            WindowBackdrop(isDark: look == .clear)
         }
     }
 }
@@ -172,10 +186,11 @@ struct SessionView: View {
 
     var body: some View {
         if let terminal = model.terminal(for: session) {
-            TerminalPane(terminal: terminal, colorScheme: colorScheme)
+            TerminalPane(terminal: terminal, look: model.appearance.look(in: colorScheme))
                 .id(generation)
                 .padding(10)
-                .background(Color(nsColor: Theme.terminal(colorScheme).background), in: .rect(cornerRadius: Theme.cardRadius))
+                .background(Color(nsColor: Theme.terminal(model.appearance.look(in: colorScheme)).background),
+                            in: .rect(cornerRadius: Theme.cardRadius))
                 .overlay(alignment: .bottom) {
                     if model.exited.contains(session.id) {
                         HStack(spacing: 12) {

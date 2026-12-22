@@ -17,13 +17,21 @@ A native macOS terminal for working with coding agents: Claude Code, Codex and O
 - **Tabs of all folders** stay on top, ⌘1–9 jump to any of them. A tab is named after its folder, or after the program running in it.
 - **Agents are noticed on their own**: type `claude`, `codex` or `opencode` and the tab gets the agent's mark.
 - **Status on every tab**: a spinner while the agent works, "?" when it needs you, a tick when it is done.
-- **Light and dark**: the window follows the system, or pick one in View > Appearance. The terminal, the sidebar and the tabs are solid, and the rest of the window is clear Liquid Glass, smoked dark or misted white. Set the agent to follow the terminal (in Claude Code, `/theme` > Auto) so that its own colours switch too.
+- **Three themes**: Light and Dark follow the system, or pick one in View > Appearance. Clear keeps the terminal, the sidebar and the tabs black and shows the desktop through the rest of the window; Light does the same in white. Set the agent to follow the terminal (in Claude Code, `/theme` > Auto) so that its own colours switch too.
 - **Keep awake**: the sun in the top right corner keeps the screen on and the Mac awake while an agent works. Closing the lid still sleeps the Mac.
 - **Notifications** and a Dock badge when a tab that needs you is not in front.
 - **Plan limits** at the foot of the sidebar: session, week and per-model, with the time they reset. A bar turns red at 90%.
 - **Restored after a restart**: the same folders and tabs, and the agents resume their conversations.
 - **Links**: ⌘-click opens a web address; a file path is shown in Finder.
 - A colour palette made to be read on a dark window.
+
+## Themes
+
+Dark is the picture above. Light and Clear show the desktop through the window.
+
+![The light theme](docs/screenshots/light.png)
+
+![The clear theme](docs/screenshots/clear.png)
 
 ## Statuses
 
