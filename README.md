@@ -41,7 +41,7 @@ Screenshots use invented data: `Narsil.app/Contents/MacOS/Console --demo`.
 
 ## Install
 
-Requires macOS 26 or later and Xcode 26 or later. There are no releases yet: build from source.
+Requires macOS 26 or later on Apple silicon. Download the `.dmg` from [Releases](https://github.com/4yvi/narsil/releases/latest), or build from source (Xcode 26 or later). The agent hooks are installed by a script from the repository, so clone it either way.
 
 ```sh
 git clone https://github.com/4yvi/narsil.git

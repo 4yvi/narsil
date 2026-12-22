@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
 ### Added
 - Projects in the sidebar, tabs of all folders, ⌘1–9, restored after a restart.
 - Claude Code, Codex and OpenCode are noticed in a tab; their marks show working, needs you and done.

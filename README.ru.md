@@ -27,7 +27,7 @@
 
 ## Установка
 
-macOS 26 и Xcode 26 или новее. Готовых сборок пока нет.
+macOS 26 или новее на Apple silicon. Скачайте `.dmg` из [Releases](https://github.com/4yvi/narsil/releases/latest) или соберите из исходников (Xcode 26 или новее). Хуки агентов ставит скрипт из репозитория, поэтому клонировать его нужно в любом случае.
 
 ```sh
 git clone https://github.com/4yvi/narsil.git
