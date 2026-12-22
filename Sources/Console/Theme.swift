@@ -30,7 +30,7 @@ enum Theme {
         case .opencode: SwiftUI.Color(red: 0.98, green: 0.70, blue: 0.51)
         }
     }
-    static let cursor = NSColor(red: 0.37, green: 0.83, blue: 0.82, alpha: 1)
+    static let cursor = NSColor(white: 0.90, alpha: 1)
     static let selection = NSColor(red: 0.16, green: 0.36, blue: 0.44, alpha: 1)
     static let cardFill = Color.white.opacity(0.04)
     static let cardRadius: CGFloat = 20
