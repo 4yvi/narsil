@@ -14,7 +14,7 @@ struct Sidebar: View {
                 }
                 .padding(10)
             }
-            LimitsView()
+            UsageView()
             Button("Добавить папку", systemImage: "folder.badge.plus") { model.chooseFolder() }
                 .buttonStyle(.glass)
                 .padding(10)

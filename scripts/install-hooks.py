@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Adds Pult's hooks and status line to ~/.claude/settings.json, keeping what is there.   Usage: install-hooks.py [--remove]
+"""Adds Pult's hooks to ~/.claude/settings.json, keeping what is there.   Usage: install-hooks.py [--remove]
 
-Both do nothing outside Pult: only its terminals set PULT_STATUS. The status line is how Claude Code
-tells the plan limits; it shows nothing, and a status line of your own is left alone.
+The hook does nothing outside Pult: only its terminals set PULT_STATUS.
 """
 import json
 import os
@@ -15,12 +14,6 @@ EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Post
 # Written aside and renamed, so that the app never reads half a report.
 COMMAND = ('if [ -n "$PULT_STATUS" ]; then cat > "$PULT_STATUS.$$" && mv -f "$PULT_STATUS.$$" "$PULT_STATUS"; '
            'else cat > /dev/null; fi')
-
-# The limits are the account's, so every tab writes the one file, next to the folder of statuses.
-# A report without them (before the first answer) must not replace one that has them.
-STATUS_LINE = ('if [ -n "$PULT_STATUS" ]; then input=$(cat); case $input in *\'"rate_limits"\'*) '
-               'f="${PULT_STATUS%/*/*}/limits.json"; printf %s "$input" > "$f.$$" && mv -f "$f.$$" "$f";; esac; '
-               'else cat > /dev/null; fi')
 
 path = os.path.realpath(os.path.expanduser("~/.claude/settings.json"))
 settings = {}
@@ -45,14 +38,9 @@ for event in EVENTS:
     else:
         hooks.pop(event, None)
 
-line = settings.get("statusLine")
-if line is None or "PULT_STATUS" in line.get("command", ""):
-    if "--remove" in sys.argv:
-        settings.pop("statusLine", None)
-    else:
-        settings["statusLine"] = {"type": "command", "command": STATUS_LINE}
-else:
-    print("You have a status line of your own, left as it is: Pult will not show the limits.")
+# An earlier version read the limits through a status line.
+if "PULT_STATUS" in settings.get("statusLine", {}).get("command", ""):
+    del settings["statusLine"]
 
 temporary = path + ".pult-new"
 with open(temporary, "w") as file:

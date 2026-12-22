@@ -19,6 +19,8 @@ enum Theme {
         SwiftTerm.Color(red: UInt16(hex >> 16 & 0xff) * 257, green: UInt16(hex >> 8 & 0xff) * 257,
                         blue: UInt16(hex & 0xff) * 257)
     }
+    /// The orange of Claude.
+    static let claude = Color(red: 0.85, green: 0.47, blue: 0.34)
     static let cursor = NSColor(red: 0.37, green: 0.83, blue: 0.82, alpha: 1)
     static let selection = NSColor(red: 0.16, green: 0.36, blue: 0.44, alpha: 1)
     static let cardFill = Color.white.opacity(0.04)

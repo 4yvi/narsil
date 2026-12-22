@@ -3,7 +3,7 @@
 import ConsoleCore
 import SwiftUI
 
-private let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+private let claudeOrange = Theme.claude
 private let readyGreen = Color(red: 0.4, green: 0.75, blue: 0.45)
 
 /// Which frame of an animation it is, 0.15 s each.

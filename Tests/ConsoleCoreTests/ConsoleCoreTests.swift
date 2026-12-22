@@ -94,14 +94,20 @@ import Testing
     #expect(FileLink.resolve("https://example.com", in: folder.path) == nil)
 }
 
-@Test func limitsComeFromTheStatusLine() throws {
-    let both = #"{"rate_limits":{"five_hour":{"used_percentage":42.5,"resets_at":2000},"seven_day":{"used_percentage":7,"resets_at":9000}}}"#
-    let first = try #require(Limits(data: Data(both.utf8)))
-    #expect(first.fiveHour?.used(at: Date(timeIntervalSince1970: 1000)) == 42.5)
-    #expect(first.fiveHour?.used(at: Date(timeIntervalSince1970: 3000)) == 0)
-    let weekOnly = #"{"rate_limits":{"seven_day":{"used_percentage":8,"resets_at":9000}}}"#
-    let second = try #require(Limits(data: Data(weekOnly.utf8)))
-    #expect(second.merged(over: first).fiveHour == first.fiveHour)
-    #expect(second.merged(over: first).sevenDay?.usedPercentage == 8)
-    #expect(Limits(data: Data(#"{"model":{}}"#.utf8)) == nil)
+@Test func usageIsReadFromTheCommand() throws {
+    let text = """
+    You are currently using your subscription to power your Claude Code usage
+
+    Current session: 5% used · 1h 42m of 5h · resets 10:10pm (Europe/Moscow)
+    Current week (all models): 6% used · day 6 of 7 · resets Dec 24 at 6pm (Europe/Moscow)
+    Current week (Fable): 1% used · resets Jan 2 at 6:30pm (Europe/Moscow)
+      Top skills: /tasks 1%
+    """
+    let now = try #require(ISO8601DateFormatter().date(from: "2026-12-22T15:00:00Z"))
+    let limits = Usage.parse(text, now: now)
+    #expect(limits.map(\.title) == ["Session", "Week", "Week · Fable"])
+    #expect(limits.map(\.usedPercentage) == [5, 6, 1])
+    let iso = ISO8601DateFormatter()
+    #expect(limits.map { $0.resetsAt.map(iso.string) } == ["2026-12-22T19:10:00Z", "2026-12-24T15:00:00Z", "2027-01-02T15:30:00Z"])
+    #expect(Usage.parse("Error: not logged in").isEmpty)
 }

@@ -9,15 +9,17 @@ final class AppModel {
     private(set) var statuses: [UUID: SessionStatus] = [:]
     private(set) var exited: Set<UUID> = []
     private var titles: [UUID: String] = [:]
-    private(set) var limits: Limits?
-    /// When Claude Code last reported the limits.
-    private(set) var limitsDate: Date?
+    private(set) var usage: [Usage.Limit] = []
+    /// When the limits were last read.
+    private(set) var usageDate: Date?
     var showSidebar = true
     var failure: String?
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
     @ObservationIgnored private var reports: [UUID: Data] = [:]
-    @ObservationIgnored private var limitsChecked = Date.distantPast
+    @ObservationIgnored private var usageAsked = Date.distantPast
+    /// Claude Code did something since the limits were read. True at launch, to show them at once.
+    @ObservationIgnored private var usageStale = true
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
 
     /// `CONSOLE_HOME` keeps a test run away from the real workspace.
@@ -29,12 +31,12 @@ final class AppModel {
     init() {
         workspace = Workspace.load(from: home.appending(path: "workspace.json"))
         watchStatuses()
-        readLimits()
+        refreshUsage()
         // Claude Code can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.noticeEndedClaude()
-                self?.readLimits()
+                self?.refreshUsage()
                 self?.terminals.keys.forEach { self?.readTitle($0) }
             }
         }
@@ -174,6 +176,8 @@ final class AppModel {
             guard let data = try? Data(contentsOf: statusFile(session.id)), reports[session.id] != data,
                   let event = HookEvent(data: data) else { continue }
             reports[session.id] = data
+            // Starting or waiting spends nothing.
+            if event.status == .working || event.status == .done { usageStale = true }
             if session.kind != .claude { change { $0.claudeStarted(in: session.id) } }
             if event.startsConversation, let conversation = event.conversation,
                conversation != session.conversation {
@@ -189,17 +193,18 @@ final class AppModel {
         NSApp.dockTile.badgeLabel = badge
     }
 
-    /// Written by the status line of every Claude Code in Pult; shown at most once a minute.
-    private func readLimits() {
-        // Until there is something to show, look each time.
-        guard limits == nil || Date.now.timeIntervalSince(limitsChecked) >= 60 else { return }
-        let file = home.appending(path: "limits.json")
-        guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-              date != limitsDate, let data = try? Data(contentsOf: file), let report = Limits(data: data)
-        else { return }
-        limitsChecked = .now
-        limitsDate = date
-        limits = report.merged(over: limits)
+    /// After Claude Code answers, at most once a minute.
+    private func refreshUsage() {
+        guard usageStale, Date.now.timeIntervalSince(usageAsked) >= 60 else { return }
+        usageStale = false
+        usageAsked = .now
+        Task {
+            let limits = Usage.parse(await UsageCommand.run(in: home))
+            // A failed question keeps what was shown.
+            guard !limits.isEmpty else { return }
+            usage = limits
+            usageDate = .now
+        }
     }
 
     /// Only tabs that have reported: before that Claude Code may still be starting.
