@@ -49,7 +49,7 @@ struct ProjectRows: View {
         .padding(.top, 8)
 
         ForEach(model.workspace.sessions(of: project.id)) { session in
-            SidebarRow(isSelected: model.workspace.selectedSession == session.id) {
+            SidebarRow(isSelected: model.preview == nil && model.workspace.selectedSession == session.id) {
                 model.select(session: session.id)
             } label: {
                 SessionIcon(session: session).frame(width: 20)
@@ -61,6 +61,58 @@ struct ProjectRows: View {
             .padding(.leading, 14)
             .contextMenu { Button("Close Tab") { model.close(session.id) } }
         }
+        RecentRows(project: project)
+    }
+}
+
+/// The folder's past conversations, folded away until asked for.
+struct RecentRows: View {
+    @Environment(AppModel.self) private var model
+    let project: Project
+
+    var body: some View {
+        let isShown = model.recentShown.contains(project.path)
+        SidebarRow(isSelected: false) {
+            model.toggleRecent(project)
+        } label: {
+            Image(systemName: "chevron.right")
+                .font(.caption2.weight(.semibold))
+                .rotationEffect(.degrees(isShown ? 90 : 0))
+                .frame(width: 20)
+            Text("Recent").font(.callout)
+            Spacer()
+        }
+        .foregroundStyle(.secondary)
+        .padding(.leading, 14)
+        .accessibilityValue(isShown ? "shown" : "hidden")
+
+        if isShown, let sessions = model.recent(of: project) {
+            ForEach(sessions) { session in
+                SidebarRow(isSelected: model.preview?.session.id == session.id) {
+                    model.show(session, of: project)
+                } label: {
+                    AgentMark(agent: session.agent).grayscale(1).opacity(0.6).frame(width: 20)
+                    Text(session.title).font(.callout).lineLimit(1).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(Self.when(session.date)).font(.caption).foregroundStyle(.tertiary)
+                }
+                .padding(.leading, 14)
+                .help(session.title)
+            }
+            if sessions.isEmpty {
+                Text("No past sessions")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.leading, 48)
+                    .padding(.vertical, 3)
+            }
+        }
+    }
+
+    /// The time for today, the day otherwise.
+    private static func when(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        return date.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
     }
 }
 

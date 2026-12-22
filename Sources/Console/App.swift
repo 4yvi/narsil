@@ -29,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
         handler([.banner, .sound])
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) { model?.readPast() }
+
     func applicationWillTerminate(_ notification: Notification) { model?.stopAll() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -58,7 +60,13 @@ struct ConsoleApp: App {
                 Button("Add Folder…") { model.chooseFolder() }.keyboardShortcut("o")
                 Divider()
                 Button("Close Tab") {
-                    if let id = model.workspace.selectedSession { model.close(id) } else { NSApp.keyWindow?.close() }
+                    if model.preview != nil {
+                        model.closePreview()
+                    } else if let id = model.workspace.selectedSession {
+                        model.close(id)
+                    } else {
+                        NSApp.keyWindow?.close()
+                    }
                 }
                 .keyboardShortcut("w")
             }
@@ -202,7 +210,9 @@ struct Content: View {
     var body: some View {
         if let project = model.workspace.currentProject {
             VStack(spacing: 0) {
-                if let session = model.workspace.currentSession {
+                if let preview = model.preview {
+                    PastSessionView(preview: preview).id(preview.session.id)
+                } else if let session = model.workspace.currentSession {
                     SessionView(session: session).id(session.id)
                 } else {
                     ContentUnavailableView(project.name, systemImage: "terminal",
@@ -249,5 +259,39 @@ struct SessionView: View {
                     }
                 }
         }
+    }
+}
+
+/// A past conversation, only to read, with the way back into it.
+struct PastSessionView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    let preview: Preview
+
+    var body: some View {
+        let look = model.appearance.look(in: colorScheme)
+        VStack(spacing: 0) {
+            TerminalPane(terminal: preview.terminal, look: look)
+                .padding(10)
+            Divider()
+            HStack(spacing: 10) {
+                AgentMark(agent: preview.session.agent)
+                Text(preview.session.title).lineLimit(1).truncationMode(.tail)
+                Text(preview.session.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened)
+                    .locale(Locale(identifier: "en_US"))))
+                    .foregroundStyle(.secondary)
+                    .layoutPriority(1)
+                Spacer()
+                Button("Close") { model.closePreview() }
+                    .buttonStyle(PanelButtonStyle())
+                    .hoverHighlight()
+                Button("Restore", systemImage: "arrow.uturn.backward") { model.restorePreview() }
+                    .buttonStyle(PanelButtonStyle(fill: Color.accentColor.opacity(0.35)))
+                    .hoverHighlight()
+                    .keyboardShortcut(.return, modifiers: .command)
+            }
+            .padding(10)
+        }
+        .background(Color(nsColor: Theme.terminal(look).background), in: .rect(cornerRadius: Theme.cardRadius))
     }
 }

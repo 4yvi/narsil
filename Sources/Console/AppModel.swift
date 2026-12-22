@@ -3,6 +3,12 @@ import ConsoleCore
 import Observation
 import UserNotifications
 
+/// A past conversation and the terminal that shows its text.
+struct Preview {
+    let session: PastSession
+    let terminal: Terminal
+}
+
 @MainActor @Observable
 final class AppModel {
     private(set) var workspace: Workspace
@@ -26,6 +32,12 @@ final class AppModel {
     /// When the limits were last read.
     private(set) var usageDate: [Agent: Date] = [:]
     var showSidebar = true
+    /// Folders whose past conversations are unfolded. Remembered between launches.
+    private(set) var recentShown = Set(UserDefaults.standard.stringArray(forKey: "recentShown") ?? [])
+    /// What the agents have kept of each folder; read only while it is unfolded.
+    private var past: [String: [PastSession]] = [:]
+    /// The past conversation on screen in place of the tab.
+    private(set) var preview: Preview?
     var failure: String?
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
@@ -53,11 +65,15 @@ final class AppModel {
             statuses = demo.statuses
             titles = demo.titles
             usage = Demo.usage
+            past = demo.past
+            recentShown = demo.recentShown
+            preview = demo.preview.map { Preview(session: $0, terminal: Terminal(text: Demo.text(of: $0))) }
             return
         }
         workspace = Workspace.load(from: home.appending(path: "workspace.json"))
         watchStatuses()
         refreshUsage()
+        readPast()
         // An agent can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -96,6 +112,7 @@ final class AppModel {
     }
 
     func select(project: UUID) {
+        preview = nil
         change { $0.select(project: project) }
         openFirstTerminal()
     }
@@ -126,6 +143,7 @@ final class AppModel {
     }
 
     func select(session: UUID) {
+        preview = nil
         change { $0.select(session: session) }
         NSApp.dockTile.badgeLabel = badge
         if let view = terminals[session]?.view { view.window?.makeFirstResponder(view) }
@@ -138,6 +156,7 @@ final class AppModel {
 
     func add(_ kind: SessionKind, to project: UUID? = nil, continuesLatest: Bool = false) {
         guard let project = project ?? workspace.selectedProject else { return chooseFolder() }
+        preview = nil
         change { $0.addSession(kind, to: project, continuesLatest: continuesLatest) }
     }
 
@@ -145,6 +164,7 @@ final class AppModel {
         discard(id)
         change { $0.close(id) }
         NSApp.dockTile.badgeLabel = badge
+        readPast()
     }
 
     func removeProject(_ id: UUID) {
@@ -159,13 +179,69 @@ final class AppModel {
 
     func stopAll() { terminals.values.forEach { $0.stop() } }
 
+    // MARK: Past conversations
+
+    /// The last five of the folder that no tab holds; `nil` while they are being read.
+    func recent(of project: Project) -> [PastSession]? {
+        let held = Set(workspace.sessions(of: project.id).compactMap(\.conversation))
+        return past[project.path].map { Array($0.filter { !held.contains($0.id) }.prefix(Self.recentCount)) }
+    }
+
+    func toggleRecent(_ project: Project) {
+        if recentShown.remove(project.path) == nil { recentShown.insert(project.path) }
+        guard demo == nil else { return }
+        UserDefaults.standard.set(Array(recentShown), forKey: "recentShown")
+        readPast()
+    }
+
+    /// The histories are files of the agents, of any size: read away from the main thread.
+    func readPast() {
+        guard demo == nil else { return }
+        for project in workspace.projects where recentShown.contains(project.path) {
+            let path = project.path
+            // Room for the ones the tabs hold, which are not listed.
+            let limit = Self.recentCount + workspace.sessions(of: project.id).count
+            Task {
+                past[path] = await Task.detached { History().sessions(of: path, limit: limit) }.value
+            }
+        }
+    }
+
+    func show(_ session: PastSession, of project: Project) {
+        change { $0.select(project: project.id) }
+        if let demo {
+            preview = Preview(session: session, terminal: Terminal(text: demo.transcript(of: session)))
+            return
+        }
+        Task {
+            let text = await Task.detached {
+                Transcript.render(History().transcript(of: session), as: session.agent)
+            }.value
+            preview = Preview(session: session, terminal: Terminal(text: text))
+        }
+    }
+
+    func closePreview() {
+        preview = nil
+        if let id = workspace.selectedSession, let view = terminals[id]?.view { view.window?.makeFirstResponder(view) }
+    }
+
+    /// Opens a tab that continues the conversation on screen.
+    func restorePreview() {
+        guard let session = preview?.session, let project = workspace.selectedProject else { return }
+        preview = nil
+        change { $0.restore(session.agent, conversation: session.id, in: project) }
+    }
+
+    private static let recentCount = 5
+
     // MARK: Processes
 
     /// Starts the tab's process the first time the tab is shown.
     func terminal(for session: Session) -> Terminal? {
         if let terminal = terminals[session.id] { return terminal }
         if let demo {
-            let terminal = Terminal(demoOutput: demo.output(of: session.id))
+            let terminal = Terminal(text: demo.output(of: session.id))
             terminals[session.id] = terminal
             return terminal
         }
@@ -272,13 +348,14 @@ final class AppModel {
             removeReports(id)
             change { $0.agentEnded(in: id) }
             NSApp.dockTile.badgeLabel = badge
+            readPast()
         }
     }
 
     /// Only when the session is not in front of the user.
     private func notify(_ session: Session, _ status: SessionStatus) {
         guard Bundle.main.bundleIdentifier != nil,
-              !NSApp.isActive || workspace.selectedSession != session.id else { return }
+              !NSApp.isActive || preview != nil || workspace.selectedSession != session.id else { return }
         let content = UNMutableNotificationContent()
         content.title = workspace.projects.first { $0.id == session.projectID }?.name ?? "Narsil"
         content.body = "\(title(of: session)): \(status.title)"

@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Recent under each folder: the last five conversations of the three agents, to read and to restore.
 - A light theme that follows the system: light terminal, sidebar and tabs on a window of clear Liquid Glass.
 - A Clear theme: black terminal, sidebar and tabs on glass that shows the desktop through.
 - Buttons, rows and tabs light up under the pointer.

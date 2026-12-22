@@ -7,6 +7,8 @@ struct Demo {
     enum Scene: String {
         /// The main window with a tab of each agent in front, and the sheet of all icons.
         case claude, codex, opencode, terminal, statuses
+        /// The past conversations of a folder unfolded, and one of them on screen.
+        case history
     }
 
     private struct Tab {
@@ -43,7 +45,7 @@ struct Demo {
             workspace.addSession(tab.kind, to: projects[tab.project])?.id
         }
         let front = switch scene {
-        case .claude, .statuses: 0
+        case .claude, .statuses, .history: 0
         case .codex: 1
         case .terminal: 2
         case .opencode: 3
@@ -60,6 +62,32 @@ struct Demo {
             text = text.replacingOccurrences(of: session.id.uuidString, with: id.uuidString)
         }
         return (try? JSONDecoder().decode(Workspace.self, from: Data(text.utf8))) ?? workspace
+    }
+
+    var past: [String: [PastSession]] {
+        func session(_ agent: Agent, _ number: Int, _ title: String, hours: Double) -> PastSession {
+            PastSession(agent: agent, id: "demo-\(number)", title: title,
+                        date: .now.addingTimeInterval(-hours * 3600), source: URL(fileURLWithPath: "/dev/null"))
+        }
+        return ["/Users/demo/Projects/shop-api": [
+            session(.claude, 1, "Add idempotency keys to payments", hours: 3),
+            session(.codex, 2, "Why is the cart total rounded?", hours: 27),
+            session(.opencode, 3, "Docker image is 1.2 GB", hours: 49),
+            session(.claude, 4, "Update the API changelog", hours: 98),
+            session(.codex, 5, "Remove the legacy coupon code", hours: 190)
+        ]]
+    }
+
+    var recentShown: Set<String> { scene == .history ? ["/Users/demo/Projects/shop-api"] : [] }
+
+    var preview: PastSession? {
+        scene == .history ? past["/Users/demo/Projects/shop-api"]?.first : nil
+    }
+
+    func transcript(of session: PastSession) -> String { Self.text(of: session) }
+
+    static func text(of session: PastSession) -> String {
+        Transcript.render(DemoOutput.past(session.title), as: session.agent)
     }
 
     var statuses: [UUID: SessionStatus] {

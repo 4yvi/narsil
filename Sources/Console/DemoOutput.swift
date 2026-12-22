@@ -1,3 +1,5 @@
+import ConsoleCore
+
 /// Made-up terminal output for the demo mode, with ANSI colours.
 enum DemoOutput {
     private static let esc = "\u{1b}["
@@ -80,5 +82,26 @@ enum DemoOutput {
         \(paint("33", "0b1c2d3")) Add order export
         \(blue("~/Projects/shop-api")) \(green("(main)")) » \u{20}
         """
+    }
+
+    /// An invented conversation for the preview of a past session.
+    static func past(_ title: String) -> [TranscriptEntry] {
+        [
+            .prompt(title),
+            .answer("I'll look at how the payment endpoint handles a repeated request."),
+            .action(name: "Read", detail: "src/routes/payments.ts", result: "export async function createPayment(req) {"),
+            .answer("Nothing stops a retry from charging twice. I'll store an `Idempotency-Key` and return the first answer."),
+            .action(name: "Edit", detail: "src/routes/payments.ts", result: "Added 24 lines, removed 3"),
+            .action(name: "Bash", detail: "npm test payments", result: "PASS  test/payments.test.ts\n  ✓ charges once\n"
+                    + "  ✓ repeats the first answer\n  ✓ rejects a reused key with another body\nTests: 3 passed"),
+            .prompt("how long do we keep the keys?"),
+            .answer("""
+                **24 hours**, then they expire. To change it:
+
+                ```
+                IDEMPOTENCY_TTL=86400
+                ```
+                """)
+        ]
     }
 }

@@ -43,13 +43,15 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         if let command { view.send(txt: command + "\n") }
     }
 
-    /// A terminal of the demo mode: it shows the text and starts nothing.
-    init(demoOutput: String) {
+    /// A terminal that shows a text and starts nothing: a past conversation, or the demo mode.
+    init(text: String) {
         onExit = {}
         onTitle = {}
         super.init()
         applyLook(Self.startingLook)
-        view.feed(text: demoOutput.replacingOccurrences(of: "\n", with: "\r\n"))
+        // A long conversation has to be scrolled back through.
+        view.changeScrollback(20_000)
+        view.feed(text: text.replacingOccurrences(of: "\n", with: "\r\n"))
     }
 
     /// The look before the view is on screen and can tell its own.

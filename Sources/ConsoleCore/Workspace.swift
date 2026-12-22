@@ -117,6 +117,18 @@ public struct Workspace: Codable, Equatable, Sendable {
         }
     }
 
+    /// Brings a past conversation into a new tab, or selects the tab that already holds it.
+    @discardableResult
+    public mutating func restore(_ agent: Agent, conversation: String, in project: UUID) -> Session? {
+        if let open = sessions.first(where: { $0.kind == agent.kind && $0.conversation == conversation }) {
+            select(session: open.id)
+            return open
+        }
+        guard let session = addSession(agent.kind, to: project) else { return nil }
+        setConversation(conversation, of: session.id)
+        return currentSession
+    }
+
     public mutating func setConversation(_ conversation: String, of id: UUID) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[index].conversation = conversation
