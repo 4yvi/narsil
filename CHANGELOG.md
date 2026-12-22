@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 - Captions on hover for the buttons of the top edge.
 - A switch in the top right corner keeps the screen on and the Mac awake while an agent works.
