@@ -4,6 +4,7 @@ import SwiftUI
 /// The terminals of every folder, so that switching folders hides none.
 struct TabBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     let project: Project
 
     var body: some View {
@@ -19,13 +20,14 @@ struct TabBar: View {
                 }
             }
             Spacer(minLength: 0)
-            GlassEffectContainer {
-                HStack(spacing: 8) {
-                    FolderButtons(project: project, inTitleBar: true)
-                    KeepAwakeButton().hoverHighlight()
-                }
-                .buttonStyle(.glass)
+            HStack(spacing: 6) {
+                FolderButtons(project: project, inTitleBar: true)
+                KeepAwakeButton().hoverHighlight()
             }
+            // The fill of the tabs beside them; in the dark window that one is too faint for a button.
+            .buttonStyle(PanelButtonStyle(fill: model.appearance.look(in: colorScheme) == .dark
+                ? .white.opacity(0.08)
+                : Theme.tabFill(model.appearance.look(in: colorScheme), isSelected: false)))
         }
         .frame(height: 34)
     }

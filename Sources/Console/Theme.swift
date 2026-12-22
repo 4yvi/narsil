@@ -67,18 +67,18 @@ enum Theme {
     }
     static let ready = adaptive(light: NSColor(red: 0.13, green: 0.55, blue: 0.27, alpha: 1),
                                 dark: NSColor(red: 0.40, green: 0.75, blue: 0.45, alpha: 1))
-    /// The sidebar and the tabs: faint over the solid dark window; over glass nearly solid, black in the clear
-    /// theme and white in the light one. The cards on the sidebar are faint.
+    /// The sidebar and the tabs: faint over the solid dark window; over glass black in the clear theme
+    /// and frosted, letting the desktop tint through, in the light one. The cards on the sidebar are faint.
     static func sidebarTint(_ look: Look) -> SwiftUI.Color {
         switch look {
-        case .light: .white.opacity(0.88)
+        case .light: .white.opacity(0.38)
         case .dark: .black.opacity(0.45)
         case .clear: SwiftUI.Color(white: 0.02, opacity: 0.82)
         }
     }
     static func tabFill(_ look: Look, isSelected: Bool) -> SwiftUI.Color {
         switch look {
-        case .light: .white.opacity(isSelected ? 1 : 0.78)
+        case .light: .white.opacity(isSelected ? 0.82 : 0.38)
         case .dark: .white.opacity(isSelected ? 0.12 : 0.04)
         // The black of the terminal; an edge marks the selected tab.
         case .clear: SwiftUI.Color(nsColor: darkTerminal.background)

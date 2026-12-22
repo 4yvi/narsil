@@ -16,7 +16,7 @@ struct Sidebar: View {
             }
             UsageView()
             Button("Add Folder", systemImage: "folder.badge.plus") { model.chooseFolder() }
-                .buttonStyle(.glass)
+                .buttonStyle(PanelButtonStyle())
                 .hoverHighlight(cornerRadius: 10)
                 .padding(10)
         }

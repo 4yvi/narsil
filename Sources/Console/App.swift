@@ -110,7 +110,9 @@ struct RootView: View {
                 if model.showSidebar {
                     Sidebar()
                         .frame(width: 250)
-                        .glassEffect(.regular.tint(Theme.sidebarTint(look)), in: .rect(cornerRadius: 22))
+                        // A plain fill: tinted system glass changes its colour when the window loses focus.
+                        .background(Theme.sidebarTint(look), in: .rect(cornerRadius: 22))
+                        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.08)) }
                         .padding(EdgeInsets(top: 0, leading: 10, bottom: 10, trailing: 0))
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }

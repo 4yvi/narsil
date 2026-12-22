@@ -11,6 +11,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Changed
 - The tabs and the buttons run across the whole top of the window, level with the window buttons.
+- The sidebar and the tabs of the light theme are frosted, letting the desktop tint through.
+
+### Fixed
+- Panels and buttons keep their colours when the window loses focus.
 - View > Appearance chooses Match System, Light, Dark or Clear.
 - Programs in a tab can ask whether the background is light and are told when it changes, so agents set to follow the terminal switch with the window.
 
