@@ -43,7 +43,7 @@ public enum SessionStatus: String, Sendable {
     case idle, working, waiting, done
 }
 
-/// What an agent reports: the JSON of a Claude Code hook. Codex hooks have the same shape, and Pult's
+/// What an agent reports: the JSON of a Claude Code hook. Codex hooks have the same shape, and Narsil's
 /// plugin for OpenCode writes it too. `scripts/install-hooks.py` installs all of them.
 public struct HookEvent: Decodable, Equatable, Sendable {
     public let name: String

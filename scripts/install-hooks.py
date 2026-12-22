@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Connects the agents on this Mac to Pult.   Usage: install-hooks.py [--remove]
+"""Connects the agents on this Mac to Narsil.   Usage: install-hooks.py [--remove]
 
-Claude Code and Codex get hooks, OpenCode gets a plugin. All of them do nothing outside Pult: only its
-terminals set PULT_STATUS. An agent that is not installed is skipped; what is there already is kept.
+Claude Code and Codex get hooks, OpenCode gets a plugin. All of them do nothing outside Narsil: only its
+terminals set NARSIL_STATUS. An agent that is not installed is skipped; what is there already is kept.
 """
 import json
 import os
@@ -11,12 +11,18 @@ import sys
 import time
 
 REMOVE = "--remove" in sys.argv
+# The variable marks our entries; the second one is the app's earlier name, Pult.
+MARKS = ("NARSIL_STATUS", "PULT_STATUS")
+
+
+def ours(entry):
+    return any(mark in entry.get("command", "") for mark in MARKS)
 
 
 def command(suffix):
     """Writes the hook's report aside and renames it, so that the app never reads half of one."""
-    target = '$PULT_STATUS' if not suffix else '${PULT_STATUS%.json}' + suffix
-    return (f'if [ -n "$PULT_STATUS" ]; then f="{target}"; cat > "$f.$$" && mv -f "$f.$$" "$f"; '
+    target = '$NARSIL_STATUS' if not suffix else '${NARSIL_STATUS%.json}' + suffix
+    return (f'if [ -n "$NARSIL_STATUS" ]; then f="{target}"; cat > "$f.$$" && mv -f "$f.$$" "$f"; '
             'else cat > /dev/null; fi')
 
 
@@ -32,7 +38,7 @@ def install(path, events, hook):
     if os.path.exists(path):
         with open(path) as file:
             settings = json.load(file)  # A broken file stops here and stays as it is.
-        backup = f"{path}.before-pult-{time.strftime('%Y%m%d-%H%M%S')}"
+        backup = f"{path}.before-narsil-{time.strftime('%Y%m%d-%H%M%S')}"
         shutil.copy2(path, backup)
         print("Backup:", backup)
 
@@ -40,7 +46,7 @@ def install(path, events, hook):
     for event in events:
         groups = []
         for group in hooks.get(event, []):
-            others = [h for h in group.get("hooks", []) if "PULT_STATUS" not in h.get("command", "")]
+            others = [h for h in group.get("hooks", []) if not ours(h)]
             if others:
                 groups.append({**group, "hooks": others})
         if not REMOVE:
@@ -51,10 +57,10 @@ def install(path, events, hook):
             hooks.pop(event, None)
 
     # An earlier version read the limits through a status line.
-    if "PULT_STATUS" in settings.get("statusLine", {}).get("command", ""):
+    if ours(settings.get("statusLine", {})):
         del settings["statusLine"]
 
-    temporary = path + ".pult-new"
+    temporary = path + ".narsil-new"
     with open(temporary, "w") as file:
         json.dump(settings, file, indent=2, ensure_ascii=False)
         file.write("\n")
@@ -82,7 +88,8 @@ if os.path.isdir(codex) or shutil.which("codex"):
 
 opencode = os.path.join(home("XDG_CONFIG_HOME", "~/.config"), "opencode")
 if os.path.isdir(opencode) or shutil.which("opencode"):
-    plugin = os.path.join(opencode, "plugins", "pult")
+    plugin = os.path.join(opencode, "plugins", "narsil")
+    shutil.rmtree(os.path.join(opencode, "plugins", "pult"), ignore_errors=True)
     if REMOVE:
         shutil.rmtree(plugin, ignore_errors=True)
     else:

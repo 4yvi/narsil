@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds an ad-hoc signed Pult.app into ./dist.   Usage: scripts/package.sh [--install]
+# Builds an ad-hoc signed Narsil.app into ./dist.   Usage: scripts/package.sh [--install]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_DIR="$ROOT/dist/Pult.app"
+APP_DIR="$ROOT/dist/Narsil.app"
 
 cd "$ROOT"
 swift build -c release
@@ -19,8 +19,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Pult</string>
-    <key>CFBundleIdentifier</key><string>io.github.4yvi.Pult</string>
+    <key>CFBundleName</key><string>Narsil</string>
+    <key>CFBundleIdentifier</key><string>io.github.4yvi.Narsil</string>
     <key>CFBundleExecutable</key><string>Console</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -35,10 +35,10 @@ PLIST
 codesign --force --sign - "$APP_DIR"
 if [[ "${1:-}" == "--install" ]]; then
     # Removed first: writing over the files of a running app can crash it.
-    rm -rf /Applications/Pult.app
-    ditto "$APP_DIR" /Applications/Pult.app
+    rm -rf /Applications/Narsil.app
+    ditto "$APP_DIR" /Applications/Narsil.app
     # One copy only, or Spotlight may start the one in the build folder.
     rm -rf "$APP_DIR"
-    APP_DIR=/Applications/Pult.app
+    APP_DIR=/Applications/Narsil.app
 fi
 echo "Built: $APP_DIR"

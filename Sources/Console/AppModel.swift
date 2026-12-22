@@ -25,7 +25,7 @@ final class AppModel {
 
     /// `CONSOLE_HOME` keeps a test run away from the real workspace.
     private let home = ProcessInfo.processInfo.environment["CONSOLE_HOME"].map { URL(fileURLWithPath: $0) }
-        ?? URL.applicationSupportDirectory.appending(path: "Pult")
+        ?? URL.applicationSupportDirectory.appending(path: "Narsil")
     private var workspaceFile: URL { home.appending(path: "workspace.json") }
     private var statusFolder: URL { home.appending(path: "status") }
 
@@ -237,7 +237,7 @@ final class AppModel {
         guard Bundle.main.bundleIdentifier != nil,
               !NSApp.isActive || workspace.selectedSession != session.id else { return }
         let content = UNMutableNotificationContent()
-        content.title = workspace.projects.first { $0.id == session.projectID }?.name ?? "Pult"
+        content.title = workspace.projects.first { $0.id == session.projectID }?.name ?? "Narsil"
         content.body = "\(title(of: session)): \(status.title)"
         content.sound = .default
         content.userInfo = ["session": session.id.uuidString]

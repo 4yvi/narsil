@@ -29,12 +29,12 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.selectedTextBackgroundColor = Theme.selection
 
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
-        environment["PULT_STATUS"] = statusFile.path
+        environment["NARSIL_STATUS"] = statusFile.path
         environment["TERM"] = "xterm-256color"
         environment["COLORTERM"] = "truecolor"
         // Claude Code and others print real links only for terminals they know by name, unless told.
         environment["FORCE_HYPERLINK"] = "1"
-        environment["TERM_PROGRAM"] = "Pult"
+        environment["TERM_PROGRAM"] = "Narsil"
         if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
         let shell = environment["SHELL"] ?? "/bin/zsh"
         // An app started from Finder has a bare PATH; the login shell finds `claude`.

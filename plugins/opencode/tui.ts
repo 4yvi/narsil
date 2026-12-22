@@ -1,12 +1,12 @@
-// Tells Pult what OpenCode is doing in its tab. Does nothing outside Pult: only its terminals set PULT_STATUS.
+// Tells Narsil what OpenCode is doing in its tab. Does nothing outside Narsil: only its terminals set NARSIL_STATUS.
 // A plugin of the terminal UI: the server is shared by all tabs and does not know which one it works for.
 import { Plugin } from "@opencode/plugin/tui"
 import { renameSync, writeFileSync } from "node:fs"
 
 export default Plugin.define({
-  id: "pult.status",
+  id: "narsil.status",
   setup(context) {
-    const status = process.env.PULT_STATUS
+    const status = process.env.NARSIL_STATUS
     if (!status) return
     const file = status.replace(/\.json$/, ".opencode.json")
 
@@ -17,7 +17,7 @@ export default Plugin.define({
         writeFileSync(`${file}.new`, JSON.stringify(data))
         renameSync(`${file}.new`, file)
       } catch {
-        // Pult is gone or its folder is: OpenCode carries on.
+        // Narsil is gone or its folder is: OpenCode carries on.
       }
     }
 

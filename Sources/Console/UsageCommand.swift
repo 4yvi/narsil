@@ -9,7 +9,7 @@ enum UsageSource {
             return Usage.parse(await shell(Usage.command, in: folder))
         case .codex:
             let requests = [
-                #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"pult","version":"1"}}}"#,
+                #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"narsil","version":"1"}}}"#,
                 #"{"method":"initialized"}"#,
                 #"{"id":2,"method":"account/rateLimits/read"}"#
             ].joined(separator: "\n") + "\n"
@@ -34,7 +34,7 @@ enum UsageSource {
                               until marker: String? = nil) async -> String {
         await Task.detached(priority: .utility) {
             var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
-            environment["PULT_STATUS"] = nil
+            environment["NARSIL_STATUS"] = nil
             let process = Process()
             let output = Pipe()
             let entry = Pipe()
