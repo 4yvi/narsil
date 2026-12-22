@@ -84,3 +84,12 @@ import Testing
     #expect(workspace.selectedSession == kept?.id)
     #expect(workspace.selectedProject == a.id)
 }
+
+@Test func pathsInOutputResolveFromTheFolder() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data().write(to: folder.appendingPathComponent("a.swift"))
+    #expect(FileLink.resolve("a.swift:12:3", in: folder.path)?.lastPathComponent == "a.swift")
+    #expect(FileLink.resolve("missing.swift", in: folder.path) == nil)
+    #expect(FileLink.resolve("https://example.com", in: folder.path) == nil)
+}

@@ -1,4 +1,5 @@
 import AppKit
+import ConsoleCore
 import SwiftTerm
 import SwiftUI
 
@@ -6,7 +7,7 @@ import SwiftUI
 /// so switching tabs keeps the output and the process.
 @MainActor
 final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate {
-    let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+    let view = LinkTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
     private let onExit: () -> Void
     private let onTitle: () -> Void
     /// What the shell or the program last asked the window to be called.
@@ -19,6 +20,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         self.onTitle = onTitle
         super.init()
         view.processDelegate = self
+        view.directory = { [weak self] in self?.workingDirectory }
         view.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         view.nativeBackgroundColor = Theme.terminalBackground
         view.nativeForegroundColor = NSColor(white: 0.90, alpha: 1)
@@ -27,6 +29,8 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         environment["PULT_STATUS"] = statusFile.path
         environment["TERM"] = "xterm-256color"
         environment["COLORTERM"] = "truecolor"
+        // Claude Code and others print real links only for terminals they know by name, unless told.
+        environment["FORCE_HYPERLINK"] = "1"
         environment["TERM_PROGRAM"] = "Pult"
         if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
         let shell = environment["SHELL"] ?? "/bin/zsh"
@@ -56,7 +60,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         return workingDirectory.map { ($0 as NSString).abbreviatingWithTildeInPath }
     }
 
-    private var workingDirectory: String? {
+    var workingDirectory: String? {
         var info = proc_vnodepathinfo()
         let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
         guard proc_pidinfo(view.process.shellPid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
@@ -72,6 +76,20 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     }
     func hostCurrentDirectoryUpdate(source: SwiftTerm.TerminalView, directory: String?) {}
     func processTerminated(source: SwiftTerm.TerminalView, exitCode: Int32?) { onExit() }
+}
+
+/// ⌘-click on a path shows the file in Finder. Web addresses keep SwiftTerm's own checks.
+final class LinkTerminalView: LocalProcessTerminalView {
+    var directory: () -> String? = { nil }
+
+    override func requestOpenLink(source: SwiftTerm.TerminalView, request: TerminalLinkRequest) {
+        // Shown, not opened: the output chose the path, and opening could run it.
+        if let directory = directory(), let file = FileLink.resolve(request.link, in: directory) {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        } else {
+            super.requestOpenLink(source: source, request: request)
+        }
+    }
 }
 
 /// Puts the tab's terminal on screen and gives it the keyboard.

@@ -146,3 +146,14 @@ public struct Workspace: Codable, Equatable, Sendable {
         try JSONEncoder().encode(self).write(to: url, options: .atomic)
     }
 }
+
+public enum FileLink {
+    /// The file a link without a scheme points at, such as `Sources/App.swift:12`, seen from `directory`.
+    public static func resolve(_ link: String, in directory: String) -> URL? {
+        let path = link.replacingOccurrences(of: #"(:\d+){1,2}:?$"#, with: "", options: .regularExpression)
+        guard !path.isEmpty, !path.contains("://"), !path.hasPrefix("mailto:") else { return nil }
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath,
+                      relativeTo: URL(fileURLWithPath: directory, isDirectory: true)).standardizedFileURL
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+}
