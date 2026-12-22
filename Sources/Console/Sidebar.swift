@@ -1,0 +1,109 @@
+import ConsoleCore
+import SwiftUI
+
+struct Sidebar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(model.workspace.projects) { project in
+                        ProjectRows(project: project)
+                    }
+                }
+                .padding(10)
+            }
+            Button("Добавить папку", systemImage: "folder.badge.plus") { model.chooseFolder() }
+                .buttonStyle(.glass)
+                .padding(10)
+        }
+    }
+}
+
+struct ProjectRows: View {
+    @Environment(AppModel.self) private var model
+    let project: Project
+
+    var body: some View {
+        HStack(spacing: 4) {
+            SidebarRow(isSelected: model.workspace.selectedProject == project.id
+                       && model.workspace.selectedSession == nil) {
+                model.select(project: project.id)
+            } label: {
+                Image(systemName: "folder.fill").foregroundStyle(.secondary).frame(width: 20)
+                Text(project.name).font(.headline).lineLimit(1)
+                Spacer()
+            }
+            Menu {
+                NewSessionButtons(project: project.id)
+            } label: {
+                Image(systemName: "plus").accessibilityLabel("Новая вкладка в \(project.name)")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .help(project.path)
+        .contextMenu {
+            NewSessionButtons(project: project.id)
+            Divider()
+            Button("Убрать из списка") { model.removeProject(project.id) }
+        }
+        .padding(.top, 8)
+
+        ForEach(model.workspace.sessions(of: project.id)) { session in
+            SidebarRow(isSelected: model.workspace.selectedSession == session.id) {
+                model.select(session: session.id)
+            } label: {
+                SessionIcon(kind: session.kind).frame(width: 20)
+                Text(session.title).lineLimit(1)
+                Spacer()
+                if let status = model.statuses[session.id] {
+                    Text(status.title).font(.caption).foregroundStyle(status.tint)
+                    StatusDot(status: status)
+                }
+            }
+            .padding(.leading, 14)
+            .contextMenu { Button("Закрыть вкладку") { model.close(session.id) } }
+        }
+    }
+}
+
+struct NewSessionButtons: View {
+    @Environment(AppModel.self) private var model
+    var project: UUID?
+
+    var body: some View {
+        Button("Claude Code") { model.add(.claude, to: project) }
+        Button("Claude Code, продолжить последний") { model.add(.claude, to: project, continuesLatest: true) }
+        Button("Терминал") { model.add(.shell, to: project) }
+    }
+}
+
+struct SessionIcon: View {
+    let kind: SessionKind
+
+    var body: some View {
+        Image(systemName: kind == .claude ? "sparkle" : "terminal")
+            .foregroundStyle(kind == .claude ? .orange : .secondary)
+    }
+}
+
+struct SidebarRow<Label: View>: View {
+    let isSelected: Bool
+    let action: () -> Void
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) { label }
+                .padding(.vertical, 5)
+                .padding(.horizontal, 6)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .background(isSelected ? Color.white.opacity(0.1) : .clear, in: .rect(cornerRadius: 10))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

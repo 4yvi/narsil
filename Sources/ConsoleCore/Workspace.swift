@@ -1,0 +1,124 @@
+import Foundation
+
+/// A folder whose sessions are listed together.
+public struct Project: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public var path: String
+
+    public init(id: UUID = UUID(), path: String) {
+        self.id = id
+        self.path = path
+    }
+
+    public var name: String { URL(fileURLWithPath: path).lastPathComponent }
+}
+
+public enum SessionKind: String, Codable, Sendable {
+    case shell, claude
+}
+
+/// One tab. What runs in it is not stored, only what is needed to start it again.
+public struct Session: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public let projectID: UUID
+    public let kind: SessionKind
+    public let number: Int
+    /// The conversation of Claude Code, known once it has something to resume.
+    public var conversation: String?
+    /// Asks Claude Code for the folder's latest conversation until its id is known.
+    public var continuesLatest: Bool
+
+    public var title: String { "\(kind == .claude ? "Claude" : "Терминал") \(number)" }
+}
+
+public struct Workspace: Codable, Equatable, Sendable {
+    public private(set) var projects: [Project] = []
+    public private(set) var sessions: [Session] = []
+    public private(set) var selectedSession: UUID?
+    public private(set) var selectedProject: UUID?
+
+    public init() {}
+
+    public var currentSession: Session? { sessions.first { $0.id == selectedSession } }
+    public var currentProject: Project? { projects.first { $0.id == selectedProject } }
+
+    public func sessions(of project: UUID) -> [Session] { sessions.filter { $0.projectID == project } }
+
+    /// The same folder is never listed twice.
+    @discardableResult
+    public mutating func addProject(path: String) -> Project {
+        let path = URL(fileURLWithPath: path).standardizedFileURL.path
+        if let known = projects.first(where: { $0.path == path }) {
+            select(project: known.id)
+            return known
+        }
+        let project = Project(path: path)
+        projects.append(project)
+        select(project: project.id)
+        return project
+    }
+
+    public mutating func removeProject(_ id: UUID) {
+        projects.removeAll { $0.id == id }
+        sessions.removeAll { $0.projectID == id }
+        if selectedProject == id {
+            selectedProject = nil
+            selectedSession = nil
+            if let first = projects.first { select(project: first.id) }
+        }
+    }
+
+    public mutating func select(project id: UUID) {
+        guard projects.contains(where: { $0.id == id }) else { return }
+        selectedProject = id
+        if currentSession?.projectID != id { selectedSession = sessions(of: id).first?.id }
+    }
+
+    public mutating func select(session id: UUID) {
+        guard let session = sessions.first(where: { $0.id == id }) else { return }
+        selectedSession = id
+        selectedProject = session.projectID
+    }
+
+    @discardableResult
+    public mutating func addSession(_ kind: SessionKind, to project: UUID,
+                                    continuesLatest: Bool = false) -> Session? {
+        guard projects.contains(where: { $0.id == project }) else { return nil }
+        let number = (sessions(of: project).filter { $0.kind == kind }.map(\.number).max() ?? 0) + 1
+        let session = Session(id: UUID(), projectID: project, kind: kind, number: number,
+                              conversation: nil, continuesLatest: continuesLatest)
+        sessions.append(session)
+        select(session: session.id)
+        return session
+    }
+
+    /// The neighbour in the same project takes over when the selected tab goes.
+    public mutating func close(_ id: UUID) {
+        guard let session = sessions.first(where: { $0.id == id }) else { return }
+        let siblings = sessions(of: session.projectID)
+        let index = siblings.firstIndex { $0.id == id } ?? 0
+        sessions.removeAll { $0.id == id }
+        if selectedSession == id {
+            let rest = sessions(of: session.projectID)
+            selectedSession = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
+        }
+    }
+
+    public mutating func setConversation(_ conversation: String, of id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].conversation = conversation
+    }
+
+    public static func load(from url: URL) -> Workspace {
+        guard let data = try? Data(contentsOf: url) else { return Workspace() }
+        if let workspace = try? JSONDecoder().decode(Workspace.self, from: data) { return workspace }
+        // Keep the unreadable file: the next save would otherwise destroy it.
+        try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("broken"))
+        return Workspace()
+    }
+
+    public func save(to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: url, options: .atomic)
+    }
+}
