@@ -6,7 +6,16 @@ import UserNotifications
 @MainActor @Observable
 final class AppModel {
     private(set) var workspace: Workspace
-    private(set) var statuses: [UUID: SessionStatus] = [:]
+    private(set) var statuses: [UUID: SessionStatus] = [:] {
+        didSet { holdAwake() }
+    }
+    /// The switch in the top corner: no idle sleep while an agent works. Remembered between launches.
+    var keepsAwake = UserDefaults.standard.bool(forKey: "keepAwake") {
+        didSet {
+            UserDefaults.standard.set(keepsAwake, forKey: "keepAwake")
+            holdAwake()
+        }
+    }
     private(set) var exited: Set<UUID> = []
     private var titles: [UUID: String] = [:]
     private(set) var usage: [Agent: [Usage.Limit]] = [:]
@@ -16,6 +25,8 @@ final class AppModel {
     var failure: String?
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
+    /// Held while the Mac must not fall asleep.
+    @ObservationIgnored private var awake: NSObjectProtocol?
     /// The last report of the agent running in a tab.
     @ObservationIgnored private var reports: [UUID: (agent: Agent, data: Data)] = [:]
     @ObservationIgnored private var usageAsked: [Agent: Date] = [:]
@@ -50,6 +61,18 @@ final class AppModel {
                 self?.refreshUsage()
                 self?.terminals.keys.forEach { self?.readTitle($0) }
             }
+        }
+    }
+
+    /// The display may still sleep and closing the lid still puts the Mac to sleep.
+    private func holdAwake() {
+        let needed = demo == nil && keepsAwake && statuses.values.contains(.working)
+        if needed, awake == nil {
+            awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled,
+                                                          reason: "A coding agent is working")
+        } else if !needed, let activity = awake {
+            ProcessInfo.processInfo.endActivity(activity)
+            awake = nil
         }
     }
 

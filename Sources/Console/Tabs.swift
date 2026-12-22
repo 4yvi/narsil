@@ -20,8 +20,11 @@ struct TabBar: View {
             }
             Spacer(minLength: 0)
             GlassEffectContainer {
-                HStack(spacing: 8) { FolderButtons(project: project) }
-                    .buttonStyle(.glass)
+                HStack(spacing: 8) {
+                    FolderButtons(project: project)
+                    KeepAwakeButton()
+                }
+                .buttonStyle(.glass)
             }
         }
         // Leaves room for the window buttons when the sidebar is hidden.
@@ -33,6 +36,24 @@ struct TabBar: View {
         HStack(spacing: 6) {
             ForEach(model.workspace.orderedSessions) { TabItem(session: $0).id($0.id) }
         }
+    }
+}
+
+/// Lit while the switch is on.
+struct KeepAwakeButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let isOn = model.keepsAwake
+        Button("Keep Mac awake while agents work", systemImage: isOn ? "cup.and.saucer.fill" : "cup.and.saucer") {
+            model.keepsAwake.toggle()
+        }
+        .labelStyle(.iconOnly)
+        .foregroundStyle(isOn ? Theme.claude : Color.secondary)
+        .frame(width: 22, height: 22)
+        .contentShape(.rect)
+        .help(isOn ? "The Mac will not sleep while an agent works" : "Keep the Mac awake while agents work")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

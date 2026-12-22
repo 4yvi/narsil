@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- A switch in the top right corner keeps the Mac awake while an agent works.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
