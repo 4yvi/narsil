@@ -69,7 +69,7 @@ struct FolderButtons: View {
     let project: Project
 
     var body: some View {
-        Button("Открыть \(project.name) в Finder", systemImage: "arrow.up.forward.square") {
+        Button("Открыть \(project.name) в Finder", systemImage: "folder") {
             model.showInFinder(project)
         }
         .labelStyle(.iconOnly)
