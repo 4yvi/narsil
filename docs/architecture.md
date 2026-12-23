@@ -18,6 +18,12 @@ Claude Code and Codex hooks share one JSON shape (`hook_event_name`, `session_id
 
 `History` reads what each agent keeps and writes nothing: the JSON lines of Claude Code (`~/.claude/projects/<folder>`) and Codex (`~/.codex/sessions`), and OpenCode's SQLite database. These formats are the agents' own and may change; what is not understood is left out. Claude Code files grow to tens of megabytes, so only their start and end are read. `Transcript` turns a conversation into text with the 16 ANSI colours, stripped of control characters, which a terminal without a process shows.
 
+## Dictation
+
+The microphone button sends `startDictation:` and `stopDictation:`, the actions behind Edit > Start Dictation, so speech is turned into text by macOS in its own languages; the app has no recognition and no microphone permission. No public header declares the two actions, so each is checked before it is sent.
+
+macOS does not tell whether Dictation is on. `MicrophoneMonitor` asks Core Audio which processes record (`kAudioProcessPropertyIsRunningInput`, read only), and the button glows while any does, Dictation or not. What a click does is decided by `DictationState` instead: it takes the first processes that begin to record after the app's own start for Dictation, remembers them for the next time, and is over when they stop or when none appears in 8 seconds. After such a silent start Dictation may still come up, so a change of tab or a loss of focus sends `stopDictation:` for any start not yet known to be over, and before the keyboard moves to another tab.
+
 ## Adding an agent
 
 Add a case to `Agent` (name, resume command), a `SessionKind`, a mark and a spinner in `AgentIcons.swift`, a tint in `Theme.swift`, its hooks in `scripts/install-hooks.py`, a source in `History.swift` and, if it has limits, one in `UsageCommand.swift`.

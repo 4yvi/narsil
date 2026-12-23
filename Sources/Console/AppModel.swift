@@ -41,6 +41,11 @@ final class AppModel {
     /// The past conversation on screen in place of the tab.
     private(set) var preview: Preview?
     var failure: String?
+    /// Whether the app has started Dictation.
+    private(set) var dictation = DictationState()
+    /// Processes of the Mac that record from a microphone now.
+    private(set) var recording: Set<UInt32> = []
+    var isMicrophoneInUse: Bool { !recording.isEmpty }
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
     /// Held while the Mac must not fall asleep.
@@ -51,6 +56,7 @@ final class AppModel {
     /// Agents that did something since their limits were read. All at launch, to show them at once.
     @ObservationIgnored private var usageStale = Set(Agent.allCases)
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
+    @ObservationIgnored private var microphones: MicrophoneMonitor?
 
     /// `CONSOLE_HOME` keeps a test run away from the real workspace.
     private let home = ProcessInfo.processInfo.environment["CONSOLE_HOME"].map { URL(fileURLWithPath: $0) }
@@ -76,6 +82,15 @@ final class AppModel {
         watchStatuses()
         refreshUsage()
         readPast()
+        microphones = MicrophoneMonitor { [weak self] recording in
+            // The main queue keeps the changes in order.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.recording = recording
+                    self?.dictation.microphones(recording)
+                }
+            }
+        }
         // An agent can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -98,6 +113,54 @@ final class AppModel {
         }
     }
 
+    // MARK: Dictation
+
+    /// The tab that dictated words would go to: the one on screen with a running shell.
+    var dictationTarget: UUID? {
+        guard preview == nil, let id = workspace.currentSession?.id, !exited.contains(id) else { return nil }
+        return id
+    }
+
+    func toggleDictation() {
+        if dictation.isOn { return stopDictation() }
+        guard let id = dictationTarget else { return }
+        // The demo only shows the look: no microphone and no Dictation.
+        if demo != nil {
+            dictation.start(into: id, recording: [], at: .now)
+            recording = [0]
+            return
+        }
+        // Dictation types into the view that has the keyboard.
+        guard let view = terminals[id]?.view, view.window?.makeFirstResponder(view) == true else { return }
+        dictation.start(into: id, recording: recording, at: .now)
+        guard SystemDictation.start() else {
+            dictation.stopped()
+            failure = "Could not start Dictation. Try Edit > Start Dictation."
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(DictationState.patience))
+            dictation.expire(at: .now)
+        }
+    }
+
+    /// Also after a start that seemed to fail: Dictation may have come up late.
+    func stopDictation() {
+        guard dictation.tab != nil else { return }
+        dictation.stopped()
+        if demo == nil { SystemDictation.stop() } else { recording = [] }
+    }
+
+    /// Words are not to go into a tab other than the one they were started in.
+    func followDictationTarget() {
+        if dictation.tab != dictationTarget { stopDictation() }
+    }
+
+    /// Before the keyboard moves on, so that words still pending stay in their tab.
+    private func leaveDictation(for tab: UUID? = nil) {
+        if tab == nil || tab != dictation.tab { stopDictation() }
+    }
+
     // MARK: Projects and tabs
 
     func chooseFolder() {
@@ -107,6 +170,7 @@ final class AppModel {
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
         guard panel.runModal() == .OK else { return }
+        leaveDictation()
         for url in panel.urls {
             change { $0.addProject(path: url.path) }
             openFirstTerminal()
@@ -114,6 +178,7 @@ final class AppModel {
     }
 
     func select(project: UUID) {
+        leaveDictation(for: workspace.currentSession.flatMap { $0.projectID == project ? $0.id : nil })
         preview = nil
         change { $0.select(project: project) }
         openFirstTerminal()
@@ -145,6 +210,7 @@ final class AppModel {
     }
 
     func select(session: UUID) {
+        leaveDictation(for: session)
         preview = nil
         change { $0.select(session: session) }
         NSApp.dockTile.badgeLabel = badge
@@ -158,11 +224,13 @@ final class AppModel {
 
     func add(_ kind: SessionKind, to project: UUID? = nil, continuesLatest: Bool = false) {
         guard let project = project ?? workspace.selectedProject else { return chooseFolder() }
+        leaveDictation()
         preview = nil
         change { $0.addSession(kind, to: project, continuesLatest: continuesLatest) }
     }
 
     func close(_ id: UUID) {
+        if id == dictation.tab { stopDictation() }
         discard(id)
         change { $0.close(id) }
         NSApp.dockTile.badgeLabel = badge
@@ -170,6 +238,7 @@ final class AppModel {
     }
 
     func removeProject(_ id: UUID) {
+        if workspace.sessions(of: id).contains(where: { $0.id == dictation.tab }) { stopDictation() }
         workspace.sessions(of: id).forEach { discard($0.id) }
         change { $0.removeProject(id) }
     }
@@ -210,6 +279,7 @@ final class AppModel {
     }
 
     func show(_ session: PastSession, of project: Project) {
+        leaveDictation()
         change { $0.select(project: project.id) }
         if let demo {
             preview = Preview(session: session, terminal: Terminal(text: demo.transcript(of: session)))

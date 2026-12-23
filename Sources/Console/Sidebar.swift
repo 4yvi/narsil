@@ -15,10 +15,16 @@ struct Sidebar: View {
                 .padding(10)
             }
             UsageView()
-            Button("Add Folder", systemImage: "folder.badge.plus") { model.chooseFolder() }
-                .buttonStyle(PanelButtonStyle())
-                .hoverHighlight(cornerRadius: 10)
-                .padding(10)
+            HStack {
+                Button("Add Folder", systemImage: "folder.badge.plus") { model.chooseFolder() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(PanelButtonStyle(isRound: true))
+                    .hoverHighlight(cornerRadius: PanelButtonStyle.roundSize / 2)
+                    .help("Add Folder… (⌘O)")
+                Spacer()
+                DictationButton()
+            }
+            .padding(10)
         }
     }
 }

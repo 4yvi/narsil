@@ -19,6 +19,7 @@ A native macOS terminal for working with coding agents: Claude Code, Codex and O
 - **Status on every tab**: a spinner while the agent works, "?" when it needs you, a tick when it is done.
 - **Three themes**: Clear is the default; pick another in View > Appearance, or Match System to follow macOS between Light and Dark. Clear keeps the terminal, the sidebar and the tabs black and shows the desktop through the rest of the window; Light does the same in white. Set the agent to follow the terminal (in Claude Code, `/theme` > Auto) so that its own colours switch too.
 - **Keep awake**: the sun in the top right corner keeps the screen on and the Mac awake while an agent works. While it does, the sun shimmers and pixels run round the button. Closing the lid still sleeps the Mac.
+- **Dictation**: the round microphone button at the foot of the sidebar (⇧⌘D) starts and stops macOS Dictation in the current tab, in the languages set up in System Settings > Keyboard > Dictation. Colours flow round the button while the microphone is in use, by Dictation or by any other program.
 - **Notifications** and a Dock badge when a tab that needs you is not in front.
 - **Plan limits** at the foot of the sidebar: session, week and per-model, with the time they reset. A bar turns red at 90%.
 - **Restored after a restart**: the same folders and tabs, and the agents resume their conversations.
@@ -85,7 +86,7 @@ Reports of what breaks with Codex and OpenCode are especially welcome.
 
 ## Privacy
 
-No accounts and no analytics. Narsil keeps its list of folders and tabs in `~/Library/Application Support/Narsil`. To show plan limits it runs the agents' own commands at launch and after they work, at most once a minute; for OpenCode Go it calls `opencode.ai` with the key you gave it. Recent reads the histories the agents keep on your Mac (`~/.claude/projects`, `~/.codex/sessions`, OpenCode's database), only reads them, and sends nothing anywhere.
+No accounts and no analytics. Narsil keeps its list of folders and tabs in `~/Library/Application Support/Narsil`. The microphone button asks macOS which processes are recording; Narsil itself records nothing, and what you dictate is handled by Apple's Dictation under its own settings. To show plan limits it runs the agents' own commands at launch and after they work, at most once a minute; for OpenCode Go it calls `opencode.ai` with the key you gave it. Recent reads the histories the agents keep on your Mac (`~/.claude/projects`, `~/.codex/sessions`, OpenCode's database), only reads them, and sends nothing anywhere.
 
 ## Keys
 
@@ -95,6 +96,7 @@ No accounts and no analytics. Narsil keeps its list of folders and tabs in `~/Li
 | ⌘T / ⌘N | new terminal / new Claude Code |
 | ⌘O | add a folder |
 | ⌘W | close the tab |
+| ⇧⌘D | start or stop dictation |
 | ⌃⌘S | show or hide the sidebar |
 
 ## Contributing
