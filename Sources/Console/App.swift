@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
 
 @main
 struct ConsoleApp: App {
+    static let defaultSize = CGSize(width: 1240, height: 800)
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
 
@@ -54,7 +55,7 @@ struct ConsoleApp: App {
                 .onAppear { delegate.model = model }
                 .onChange(of: model.appearance, initial: true) { NSApp.appearance = model.appearance.system }
         }
-        .defaultSize(width: 1240, height: 800)
+        .defaultSize(Self.defaultSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -157,7 +158,6 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(alignment: .top) { TitleBarArea().frame(height: TopBar.height).ignoresSafeArea() }
         .background(backdrop(look).ignoresSafeArea())
         .onChange(of: model.dictationTarget) { model.followDictationTarget() }
         .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
@@ -207,6 +207,8 @@ struct TopBar: View {
         // Past the window buttons.
         .padding(EdgeInsets(top: 0, leading: 90, bottom: 0, trailing: 10))
         .frame(height: Self.height)
+        // Not behind the whole window: the scroll view of the sidebar reaches under this bar and would take the clicks.
+        .background { TitleBarArea() }
         // The captions hang over what is below.
         .zIndex(1)
     }

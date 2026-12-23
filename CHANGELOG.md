@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+- A double click on any empty part of the top bar fills the screen and restores the window, above the sidebar and after a launch at full size too.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
