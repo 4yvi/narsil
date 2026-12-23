@@ -166,12 +166,47 @@ private struct Spinner: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.15)) { timeline in
-            Text(symbols[animationFrame(at: timeline.date) % symbols.count])
-                .font(.system(size: agent == .opencode ? 9 : 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(Theme.tint(agent))
-                .frame(minWidth: 14)
-                .fixedSize()
+            let symbol = symbols[animationFrame(at: timeline.date) % symbols.count]
+            if agent == .claude {
+                CentredGlyph(symbol: symbol, color: Theme.tint(agent))
+            } else {
+                Text(symbol)
+                    .font(.system(size: agent == .opencode ? 9 : 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Theme.tint(agent))
+                    .frame(minWidth: 14)
+                    .fixedSize()
+            }
         }
+    }
+}
+
+/// One character with its ink in the middle. The stars come from different fonts, each at its own height,
+/// and set as text they jump from frame to frame.
+private struct CentredGlyph: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            guard let glyph = Self.path(of: symbol) else { return }
+            let box = glyph.boundingRect
+            // Glyphs are drawn upwards, the canvas downwards.
+            let centred = CGAffineTransform(a: 1, b: 0, c: 0, d: -1,
+                                            tx: size.width / 2 - box.midX, ty: size.height / 2 + box.midY)
+            context.fill(glyph.applying(centred), with: .color(color))
+        }
+        .frame(width: 14, height: 14)
+    }
+
+    /// Menlo has them all; left to itself, the system draws one of them as emoji.
+    private static func path(of symbol: String) -> Path? {
+        // Its dot is square; the dot here stays round.
+        if symbol == "·" { return Path(ellipseIn: CGRect(x: 0, y: 0, width: 2.2, height: 2.2)) }
+        let font = CTFontCreateWithName("Menlo-Bold" as CFString, 12, nil)
+        let units = Array(symbol.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: units.count)
+        guard CTFontGetGlyphsForCharacters(font, units, &glyphs, units.count) else { return nil }
+        return CTFontCreatePathForGlyph(font, glyphs[0], nil).map { Path($0) }
     }
 }
 

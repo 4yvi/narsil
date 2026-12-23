@@ -10,6 +10,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ### Changed
 - Add Folder is a round button with an icon only, in the bottom left corner of the sidebar.
 
+### Fixed
+- The stars of the Claude Code spinner no longer jump up and down.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
