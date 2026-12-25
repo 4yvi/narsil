@@ -20,9 +20,17 @@ Claude Code and Codex hooks share one JSON shape (`hook_event_name`, `session_id
 
 ## Dictation
 
-The microphone button sends `startDictation:` and `stopDictation:`, the actions behind Edit > Start Dictation, so speech is turned into text by macOS in its own languages; the app has no recognition and no microphone permission. No public header declares the two actions, so each is checked before it is sent.
+Narsil records the microphone and recognises speech with `SpeechAnalyzer` and `DictationTranscriber` (`SpeechTranscriber` does not know Russian).
 
-macOS does not tell whether Dictation is on. `MicrophoneMonitor` asks Core Audio which processes record (`kAudioProcessPropertyIsRunningInput`, read only), and the button glows while any does, Dictation or not. What a click does is decided by `DictationState` instead: it takes the first processes that begin to record after the app's own start for Dictation, remembers them for the next time, and is over when they stop or when none appears in 8 seconds. After such a silent start Dictation may still come up, so a change of tab or a loss of focus sends `stopDictation:` for any start not yet known to be over, and before the keyboard moves to another tab.
+- `DictationState` (ConsoleCore, tested): off, preparing, listening, finishing, and the tab the dictation writes into. Every start has a number and events of an earlier one are dropped. `DictationText` takes line breaks and control characters out, so that nothing dictated can press Return.
+- `Dictation`: the button's actions and the languages. A start asked for while the last words are being written waits for them.
+- `SpeechListener`: one dictation, used once. Access, language, model (`AssetInventory`), analyzer, microphone; then the end, which may take 5 seconds before an unconfirmed draft is written as it is.
+- `AudioInput`: `AVAudioEngine`, a new one after each change of device. The button says it listens only once sound has arrived, and the dictation stops with a message after 6 seconds without any.
+- `AudioSink`: the tap. It runs on a thread of the audio system and must not belong to the main actor. It converts to the format of the analyzer and takes the first channel of several.
+
+Words are pasted (`pasteText`), bracketed if the program asks for it. Another tab, a past conversation or an ended process stops the dictation; the last words still go into its own tab if its process runs. Closing that tab drops them. Leaving the app changes nothing.
+
+Only `NSMicrophoneUsageDescription` is needed: `NSSpeechRecognitionUsageDescription` belongs to the older `SFSpeechRecognizer`. macOS ends a program that asks for the microphone without that text, so an unbundled `swift run` shows a message instead. macOS may count the programs in the tabs as Narsil when they use the microphone.
 
 ## Adding an agent
 

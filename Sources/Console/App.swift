@@ -31,9 +31,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
 
     func applicationDidBecomeActive(_ notification: Notification) { model?.readPast() }
 
-    /// Speech meant for another app is not typed into a terminal.
-    func applicationDidResignActive(_ notification: Notification) { model?.stopDictation() }
-
     func applicationWillTerminate(_ notification: Notification) { model?.stopAll() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -94,9 +91,9 @@ struct TabsMenu: View {
 
     var body: some View {
         let sessions = model.workspace.orderedSessions
-        Button(model.dictation.isOn ? "Stop Dictation" : "Dictate into Tab") { model.toggleDictation() }
+        Button(model.dictation.state.isOn ? "Stop Dictation" : "Dictate into Tab") { model.toggleDictation() }
             .keyboardShortcut("d", modifiers: [.command, .shift])
-            .disabled(!model.dictation.isOn && model.dictationTarget == nil)
+            .disabled(model.dictation.state.phase == .off && model.dictationTarget == nil)
         Divider()
         if sessions.isEmpty {
             Button("No Open Tabs") {}.disabled(true)
@@ -159,7 +156,6 @@ struct RootView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(backdrop(look).ignoresSafeArea())
-        .onChange(of: model.dictationTarget) { model.followDictationTarget() }
         .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {
             Button("OK") {}
@@ -254,6 +250,10 @@ struct SessionView: View {
                 .padding(10)
                 .background(Color(nsColor: Theme.terminal(model.appearance.look(in: colorScheme)).background),
                             in: .rect(cornerRadius: Theme.cardRadius))
+                // At the top: the agents have their input at the bottom.
+                .overlay(alignment: .top) {
+                    if model.dictation.state.tab == session.id { DictationDraft().padding(14) }
+                }
                 .overlay(alignment: .bottom) {
                     if model.exited.contains(session.id) {
                         HStack(spacing: 12) {

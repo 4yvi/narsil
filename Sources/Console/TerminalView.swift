@@ -79,6 +79,13 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.process.running && tcgetpgrp(view.process.childfd) == view.process.shellPid
     }
 
+    /// Puts dictated text into the input as a paste, marked as one if the program asks for that.
+    func insert(_ text: String, startsDictation: Bool) {
+        let text = startsDictation ? view.input.separated(text) : text
+        view.pasteText(text)
+        view.input.wrote(text)
+    }
+
     /// An interactive shell ignores SIGTERM, so the whole group gets a hang-up, as when a window closes.
     func stop() {
         let pid = view.process.shellPid
@@ -113,6 +120,18 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
 /// ⌘-click on a path shows the file in Finder. Web addresses keep SwiftTerm's own checks.
 final class LinkTerminalView: LocalProcessTerminalView {
     var directory: () -> String? = { nil }
+    var input = DictatedInput()
+
+    /// Keys go to the program past anything a subclass can override, so they are watched on their way here.
+    /// Nothing is held back.
+    static func watchKeys() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if !event.modifierFlags.contains(.command), let view = event.window?.firstResponder as? LinkTerminalView {
+                view.input.typed(event.characters ?? "")
+            }
+            return event
+        }
+    }
 
     override func requestOpenLink(source: SwiftTerm.TerminalView, request: TerminalLinkRequest) {
         // Shown, not opened: the output chose the path, and opening could run it.

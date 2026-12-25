@@ -32,6 +32,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>$VERSION</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>Narsil listens only while you dictate with the microphone button. Speech is turned into text on this Mac.</string>
 </dict>
 </plist>
 PLIST
