@@ -16,6 +16,8 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp Resources/AppIcon.icns LICENSE THIRD_PARTY_NOTICES.md "$APP_DIR/Contents/Resources/"
 cp -R LICENSES "$APP_DIR/Contents/Resources/"
 cp "$BIN_DIR/Console" "$APP_DIR/Contents/MacOS/Console"
+# Without the debug map, which names the files and folders of the machine that built it.
+strip -S "$APP_DIR/Contents/MacOS/Console"
 find "$BIN_DIR" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$APP_DIR/Contents/Resources/" \;
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
