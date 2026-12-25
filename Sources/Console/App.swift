@@ -250,10 +250,6 @@ struct SessionView: View {
                 .padding(10)
                 .background(Color(nsColor: Theme.terminal(model.appearance.look(in: colorScheme)).background),
                             in: .rect(cornerRadius: Theme.cardRadius))
-                // At the top: the agents have their input at the bottom.
-                .overlay(alignment: .top) {
-                    if model.dictation.state.tab == session.id { DictationDraft().padding(14) }
-                }
                 .overlay(alignment: .bottom) {
                     if model.exited.contains(session.id) {
                         HStack(spacing: 12) {

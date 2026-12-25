@@ -99,10 +99,10 @@ final class SpeechListener {
 
     /// It may be over after any wait: then nothing more is begun.
     private func prepare(_ findLocale: @MainActor () async -> Locale?) async throws {
-        onEvent(.preparing("Waiting for access to the microphone…"))
+        onEvent(.preparing(.access))
         try await AudioInput.requestAccess()
         guard !isOver else { return }
-        onEvent(.preparing("Starting…"))
+        onEvent(.preparing(.start))
         guard let locale = await findLocale() else { throw DictationProblem.noLanguage }
         // Pauses confirm what was said, instead of the end alone.
         let transcriber = DictationTranscriber(
@@ -142,9 +142,9 @@ final class SpeechListener {
         }
         guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]),
               !isOver else { return }
-        onEvent(.preparing("Downloading \(DictationLanguage.name(locale.identifier)) from Apple…"))
+        onEvent(.preparing(.download(DictationLanguage.name(locale.identifier))))
         try await request.downloadAndInstall()
-        if !isOver { onEvent(.preparing("Starting…")) }
+        if !isOver { onEvent(.preparing(.start)) }
     }
 
     // MARK: While it runs
@@ -178,7 +178,7 @@ final class SpeechListener {
     private func microphoneChanged() {
         guard !isFinishing, !isOver else { return }
         input?.stop()
-        onEvent(.preparing("Switching the microphone…"))
+        onEvent(.preparing(.microphone))
         // A device that keeps changing is given up on.
         restarts.removeAll { SuspendingClock.now - $0 > .seconds(10) }
         restarts.append(.now)

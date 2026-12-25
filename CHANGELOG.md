@@ -5,7 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Changed
-- The microphone button (⇧⌘D) recognises speech itself, with Apple's model on the Mac, instead of starting macOS Dictation. It needs access to the microphone and glows only while Narsil listens. The phrase being said shows over the terminal, the words go into the tab the dictation was started in, and another app in front no longer ends it.
+- The microphone button (⇧⌘D) recognises speech itself, with Apple's model on the Mac, instead of starting macOS Dictation. It needs access to the microphone and glows only while Narsil listens. Words are typed into the input of the tab as you speak and corrected in place; Return sends them and ends the dictation, and any other key, a paste, a click in the terminal or an agent's request for permission ends it too. It cannot be started in a tab whose agent waits for an answer. Another app in front no longer does.
 - Dictation takes one language at a time, chosen in the context menu of the button. macOS Dictation stays in the Edit menu.
 
 ### Fixed

@@ -22,13 +22,18 @@ Claude Code and Codex hooks share one JSON shape (`hook_event_name`, `session_id
 
 Narsil records the microphone and recognises speech with `SpeechAnalyzer` and `DictationTranscriber` (`SpeechTranscriber` does not know Russian).
 
-- `DictationState` (ConsoleCore, tested): off, preparing, listening, finishing, and the tab the dictation writes into. Every start has a number and events of an earlier one are dropped. `DictationText` takes line breaks and control characters out, so that nothing dictated can press Return.
+- `DictationState` (ConsoleCore, tested): off, preparing, listening, finishing, and the tab the dictation writes into. Every start has a number and events of an earlier one are dropped. `DictatedInput` (tested as well) works out what to erase and what to type to get from the words typed so far to the newest ones: only the end that differs, only what was typed since the last key, never confirmed words. It also puts a space between two dictations. `DictationText` takes line breaks and control characters out, so that nothing dictated can press Return.
 - `Dictation`: the button's actions and the languages. A start asked for while the last words are being written waits for them.
-- `SpeechListener`: one dictation, used once. Access, language, model (`AssetInventory`), analyzer, microphone; then the end, which may take 5 seconds before an unconfirmed draft is written as it is.
+- `SpeechListener`: one dictation, used once. Access, language, model (`AssetInventory`), analyzer, microphone; then the end, which may take 5 seconds before an unconfirmed draft is left as it is.
+- `Typist`: one for each terminal, carries out the steps of `DictatedInput`. Erasing (DEL, one for each character) and typing are separate writes, and the next waits until the program has read the one before (`FIONREAD`, 0.6 seconds at most): a program that finds both in one read may only erase. Newer words replace those still waiting.
 - `AudioInput`: `AVAudioEngine`, a new one after each change of device. The button says it listens only once sound has arrived, and the dictation stops with a message after 6 seconds without any.
 - `AudioSink`: the tap. It runs on a thread of the audio system and must not belong to the main actor. It converts to the format of the analyzer and takes the first channel of several.
 
-Words are pasted (`pasteText`), bracketed if the program asks for it. Another tab, a past conversation or an ended process stops the dictation; the last words still go into its own tab if its process runs. Closing that tab drops them. Leaving the app changes nothing.
+Words go the way of the keys, not as a paste. Once anything else gets into the input the cursor is no longer known to be after them, so a key, a paste or a click in the terminal ends the dictation: what was heard is typed first, then the key goes through untouched, and later results are dropped. SwiftTerm sends keys past anything a subclass can override, hence the event monitor in `LinkTerminalView`.
+
+A tab whose agent asks for permission (`waiting`), whose agent or process ends, or which is closed gets nothing more, neither letters nor erasing. Dictation cannot start in a `waiting` tab either. Another tab or a past conversation stops the dictation, and its last words still go into its own tab. Leaving the app changes nothing.
+
+A program that reads whole lines from the terminal (`cat`, `read`) erases by the byte, as macOS does not count UTF-8 there unless told, so corrected Cyrillic comes out broken in it, as it does with the Backspace key.
 
 Only `NSMicrophoneUsageDescription` is needed: `NSSpeechRecognitionUsageDescription` belongs to the older `SFSpeechRecognizer`. macOS ends a program that asks for the microphone without that text, so an unbundled `swift run` shows a message instead. macOS may count the programs in the tabs as Narsil when they use the microphone.
 

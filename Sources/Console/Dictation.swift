@@ -25,15 +25,15 @@ final class Dictation {
     private var systemLanguage: String?
     private var chosenLanguage = UserDefaults.standard.string(forKey: "dictationLanguage")
 
-    /// Set by the owner: writes into a tab (and tells whether these are the first words of a dictation), shows a problem, and names the words to expect.
-    @ObservationIgnored var onText: (String, UUID, Bool) -> Void = { _, _, _ in }
+    /// Set by the owner: passes on to a tab what it has to type, shows a problem, and names the words to expect.
+    @ObservationIgnored var onEvent: (DictationEvent, UUID) -> Void = { _, _ in }
     @ObservationIgnored var onProblem: (String) -> Void = { _ in }
     @ObservationIgnored var words: () -> [String] = { [] }
 
     /// The demo only shows the look: no microphone and no recognition.
     private let isDemo: Bool
     @ObservationIgnored private var listener: SpeechListener?
-    @ObservationIgnored private var hasWritten = false
+    @ObservationIgnored private var run = 0
 
     init(isDemo: Bool) {
         self.isDemo = isDemo
@@ -77,10 +77,10 @@ final class Dictation {
     func stop() {
         guard state.isOn else { return }
         state.finish()
-        if isDemo { cancel() } else { listener?.finish() }
+        if isDemo { take(.ended, of: run) } else { listener?.finish() }
     }
 
-    /// Ends at once and writes nothing more: the tab is gone.
+    /// Ends at once; what is still to come is dropped.
     func cancel() {
         state.cancel()
         listener?.end()
@@ -95,11 +95,10 @@ final class Dictation {
 
     private func start(into tab: UUID) {
         let run = state.start(into: tab)
-        hasWritten = false
+        self.run = run
         if isDemo {
-            _ = state.apply(.listening, of: run)
-            _ = state.apply(.draft("then add a test for the empty cart and"), of: run)
-            return
+            take(.listening, of: run)
+            return take(.draft("then add a test for the empty cart"), of: run)
         }
         let listener = SpeechListener(words: words(), onEvent: { [weak self] in self?.take($0, of: run) },
                                       onProblem: { [weak self] in self?.onProblem($0) })
@@ -113,11 +112,9 @@ final class Dictation {
     private func take(_ event: DictationEvent, of run: Int) {
         let tab = state.tab
         let next = state.next
-        if let text = state.apply(event, of: run), let tab {
-            onText(text, tab, !hasWritten)
-            hasWritten = true
-        }
-        guard event == .ended, state.phase == .off else { return }
+        guard state.apply(event, of: run) else { return }
+        if let tab { onEvent(event, tab) }
+        guard event == .ended else { return }
         listener = nil
         if let next { start(into: next) }
     }

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import ConsoleCore
 import SwiftTerm
 import SwiftUI
@@ -13,13 +14,19 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     /// What the shell or the program last asked the window to be called.
     private var programTitle = ""
     private var look: Look?
+    private let typist: Typist
 
     /// `statusFile` is where the hooks of a Claude Code started here report to.
     init(directory: String, statusFile: URL, command: String?,
-         onTitle: @escaping () -> Void, onExit: @escaping () -> Void) {
+         onTitle: @escaping () -> Void, onChange: @escaping () -> Void = {}, onExit: @escaping () -> Void) {
         self.onExit = onExit
         self.onTitle = onTitle
+        typist = Typist(process: view.process)
         super.init()
+        view.onChange = { [typist] characters in
+            typist.inputChanged(by: characters)
+            onChange()
+        }
         view.processDelegate = self
         view.directory = { [weak self] in self?.workingDirectory }
         applyLook(Self.startingLook)
@@ -47,6 +54,7 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
     init(text: String) {
         onExit = {}
         onTitle = {}
+        typist = Typist(screen: view)
         super.init()
         applyLook(Self.startingLook)
         // A long conversation has to be scrolled back through.
@@ -79,12 +87,11 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.process.running && tcgetpgrp(view.process.childfd) == view.process.shellPid
     }
 
-    /// Puts dictated text into the input as a paste, marked as one if the program asks for that.
-    func insert(_ text: String, startsDictation: Bool) {
-        let text = startsDictation ? view.input.separated(text) : text
-        view.pasteText(text)
-        view.input.wrote(text)
-    }
+    /// Types what is dictated.
+    func dictated(_ event: DictationEvent) { typist.take(event) }
+
+    /// Nothing more of what was dictated is typed or erased.
+    func dropDictated() { typist.drop() }
 
     /// An interactive shell ignores SIGTERM, so the whole group gets a hang-up, as when a window closes.
     func stop() {
@@ -120,17 +127,44 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
 /// ⌘-click on a path shows the file in Finder. Web addresses keep SwiftTerm's own checks.
 final class LinkTerminalView: LocalProcessTerminalView {
     var directory: () -> String? = { nil }
-    var input = DictatedInput()
+    /// A key, a paste or a click got into the input. Called before the program gets it.
+    var onChange: (String) -> Void = { _ in }
 
     /// Keys go to the program past anything a subclass can override, so they are watched on their way here.
     /// Nothing is held back.
     static func watchKeys() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if !event.modifierFlags.contains(.command), let view = event.window?.firstResponder as? LinkTerminalView {
-                view.input.typed(event.characters ?? "")
+            let isCommand = event.modifierFlags.contains(.command)
+            if !isCommand || editingKeys.contains(Int(event.keyCode)),
+               let view = event.window?.firstResponder as? LinkTerminalView {
+                view.onChange(event.characters ?? "")
             }
             return event
         }
+    }
+
+    /// The ones that change the input or move in it with ⌘ too.
+    private static let editingKeys: Set = [
+        kVK_Return, kVK_ANSI_KeypadEnter, kVK_Delete, kVK_ForwardDelete, kVK_Home, kVK_End,
+        kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow
+    ]
+
+    /// Text that no key of its own brings: an input method, the emoji palette, macOS Dictation.
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        onChange((string as? NSAttributedString)?.string ?? string as? String ?? "")
+        super.insertText(string, replacementRange: replacementRange)
+    }
+
+    /// Every paste passes here, whatever has asked for it.
+    override func send(source: SwiftTerm.TerminalView, data: ArraySlice<UInt8>) {
+        if DictatedInput.isPaste(data) { onChange("") }
+        super.send(source: source, data: data)
+    }
+
+    /// A click may move the cursor of the program, and erasing would then hit other words.
+    override func mouseDown(with event: NSEvent) {
+        onChange("")
+        super.mouseDown(with: event)
     }
 
     override func requestOpenLink(source: SwiftTerm.TerminalView, request: TerminalLinkRequest) {

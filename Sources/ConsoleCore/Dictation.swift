@@ -2,8 +2,8 @@ import Foundation
 
 /// What a dictation tells while it goes on.
 public enum DictationEvent: Equatable, Sendable {
-    /// No sound is taken yet, or for the moment; the text says what it waits for.
-    case preparing(String)
+    /// No sound is taken yet, or for the moment.
+    case preparing(DictationWait)
     case listening
     /// The phrase being said, as understood so far. Each replaces the one before.
     case draft(String)
@@ -14,17 +14,23 @@ public enum DictationEvent: Equatable, Sendable {
     case ended
 }
 
+/// What a dictation waits for before it listens.
+public enum DictationWait: Equatable, Sendable {
+    case start, access, microphone
+    /// Of the model of a language, by its name.
+    case download(String)
+}
+
 /// Where the dictation is and which tab it writes into. Each start is a run of its own,
 /// so that what an earlier one still has to say cannot get into the next.
 public struct DictationState: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
-        case off, preparing(String), listening, finishing
+        case off, preparing(DictationWait), listening, finishing
     }
 
     public private(set) var phase = Phase.off
     /// The tab it was started in, whatever is on screen.
     public private(set) var tab: UUID?
-    public private(set) var draft = ""
     /// The tab to start in as soon as the last words of this run are written.
     public private(set) var next: UUID?
     private var run = 0
@@ -42,9 +48,8 @@ public struct DictationState: Equatable, Sendable {
     /// The number of the run, which its events have to carry.
     public mutating func start(into tab: UUID) -> Int {
         run += 1
-        phase = .preparing("Starting…")
+        phase = .preparing(.start)
         self.tab = tab
-        draft = ""
         next = nil
         return run
     }
@@ -69,58 +74,128 @@ public struct DictationState: Equatable, Sendable {
     public mutating func cancel() {
         phase = .off
         tab = nil
-        draft = ""
         next = nil
     }
 
-    /// Returns the words to write into the tab, if the event brings any.
-    public mutating func apply(_ event: DictationEvent, of run: Int) -> String? {
-        guard run == self.run, phase != .off else { return nil }
+    /// Whether the event belongs to this run; its words are for the tab only then.
+    public mutating func apply(_ event: DictationEvent, of run: Int) -> Bool {
+        guard run == self.run, phase != .off else { return false }
         switch event {
-        case .preparing(let reason):
-            if isOn { phase = .preparing(reason) }
+        case .preparing(let wait):
+            if isOn { phase = .preparing(wait) }
         case .listening:
             if isOn { phase = .listening }
-        case .draft(let text):
-            draft = DictationText.clean(text)
-        case .text(let text):
-            draft = ""
-            return DictationText.typed(text)
         case .finishing:
             finish()
         case .ended:
-            // A draft left over was said, but never confirmed: better written than lost.
-            let rest = DictationText.typed(draft)
             cancel()
-            return rest
+        case .draft, .text:
+            break
         }
-        return nil
+        return true
     }
 }
 
-/// What is known of the input of a tab, to keep the words of two dictations apart: each begins without a space.
+/// The input of a tab as far as dictation has typed it: what is there and what should be. The recognition keeps
+/// changing its mind about the last phrase, so the end of it is erased and typed anew. Only what was typed here
+/// since the last key is ever erased, and never words that are confirmed.
 public struct DictatedInput: Equatable, Sendable {
-    /// Dictated words may still be in the input: Return has not been pressed since.
+    /// One write to the program. Erasing and typing are never in the same one: some programs that find both
+    /// in what they read only erase.
+    public enum Step: Equatable, Sendable {
+        /// So many characters before the cursor.
+        case erase(Int)
+        case type(String)
+    }
+
+    /// Typed or still to be typed since the last key.
+    private var confirmed = ""
+    private var draft = ""
+    /// What the program has got of the two.
+    private var typed = ""
+    /// The next words begin a dictation.
+    private var isFirst = true
+    /// Before the last key: dictated words may still be there, as Return has not been pressed since.
     private var hasWords = false
     private var endsInSpace = false
 
     public init() {}
 
-    /// The first words of a dictation, with a space if they follow those of an earlier one.
-    public func separated(_ text: String) -> String {
-        hasWords && !endsInSpace && text.first?.isWhitespace == false ? " " + text : text
+    /// The phrase being said, in place of the one before.
+    public mutating func setDraft(_ text: String) { draft = prepared(text) }
+
+    /// Words that will not change any more, in place of the draft.
+    public mutating func confirm(_ text: String) {
+        draft = prepared(text)
+        keepDraft()
     }
 
-    public mutating func wrote(_ text: String) {
-        hasWords = true
-        endsInSpace = text.last?.isWhitespace == true
+    /// The dictation is over; a draft left was said but never confirmed, and is better typed than lost.
+    public mutating func finish() {
+        keepDraft()
+        isFirst = true
     }
 
-    /// Takes the characters of each key pressed in the tab.
-    public mutating func typed(_ characters: String) {
+    /// The dictation is over, and nothing more may be typed or erased.
+    public mutating func drop() {
+        confirmed = typed
+        draft = ""
+        isFirst = true
+    }
+
+    /// What to do next to get from what is typed to what should be.
+    public mutating func next() -> Step? {
+        let wanted = confirmed + Self.erasable(draft)
+        let same = zip(typed, wanted).prefix { $0 == $1 }.count
+        if typed.count > same {
+            let step = Step.erase(typed.count - same)
+            typed = String(typed.prefix(same))
+            return step
+        }
+        guard wanted.count > same else { return nil }
+        let rest = String(wanted.dropFirst(same))
+        typed = wanted
+        return .type(rest)
+    }
+
+    /// A key or a paste got into the input: from here on nothing typed before is touched.
+    public mutating func changed(by characters: String) {
+        if !typed.isEmpty { hasWords = true }
         // Return, a line break, and ⌃C and ⌃U, which empty the line.
         if characters.unicodeScalars.contains(where: { "\r\n\u{3}\u{15}".unicodeScalars.contains($0) }) { hasWords = false }
         endsInSpace = characters.last?.isWhitespace == true
+        confirmed = ""
+        draft = ""
+        typed = ""
+        isFirst = true
+    }
+
+    /// Whether the bytes on their way to a program are a paste. The others that pass there are answers
+    /// of the terminal and the mouse, all of them escape sequences.
+    public static func isPaste(_ bytes: some Collection<UInt8>) -> Bool {
+        guard let first = bytes.first else { return false }
+        return first != 0x1B || bytes.starts(with: Array("\u{1B}[200~".utf8))
+    }
+
+    private mutating func keepDraft() {
+        confirmed += draft
+        if !draft.isEmpty { isFirst = false }
+        draft = ""
+    }
+
+    private func prepared(_ text: String) -> String {
+        // One code point for one letter, as some programs erase by the code point.
+        let clean = DictationText.clean(text).precomposedStringWithCanonicalMapping
+        if clean.allSatisfy(\.isWhitespace) { return "" }
+        // A dictation begins without a space, so its words would stick to those of an earlier one.
+        let follows = confirmed.isEmpty ? hasWords && !endsInSpace : confirmed.last?.isWhitespace == false
+        return isFirst && follows && clean.first?.isWhitespace == false ? " " + clean : clean
+    }
+
+    /// Characters of several code points (emoji, some scripts) wait until they are confirmed: programs
+    /// do not agree on how many keys it takes to erase one.
+    private static func erasable(_ draft: String) -> String {
+        String(draft.prefix { $0.unicodeScalars.count == 1 })
     }
 }
 
@@ -143,12 +218,6 @@ public enum DictationText {
             }
         }
         return String(clean)
-    }
-
-    /// `nil` when there is nothing to write.
-    static func typed(_ text: String) -> String? {
-        let clean = clean(text)
-        return clean.allSatisfy(\.isWhitespace) ? nil : clean
     }
 
     /// Words of the trade that speech recognition would not expect, with the names of the open folders.

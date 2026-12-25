@@ -15,7 +15,10 @@ final class AppModel {
         didSet { followDictationTarget() }
     }
     private(set) var statuses: [UUID: SessionStatus] = [:] {
-        didSet { holdAwake() }
+        didSet {
+            holdAwake()
+            followDictationTarget()
+        }
     }
     /// The switch in the top corner: the screen stays on and the Mac awake while an agent works. Remembered between launches.
     var keepsAwake = UserDefaults.standard.bool(forKey: "keepAwake") {
@@ -70,6 +73,7 @@ final class AppModel {
 
     init() {
         dictation = Dictation(isDemo: demo != nil)
+        defer { connectDictation() }
         if let demo {
             workspace = demo.workspace
             statuses = demo.statuses
@@ -85,12 +89,6 @@ final class AppModel {
         refreshUsage()
         readPast()
         LinkTerminalView.watchKeys()
-        dictation.words = { [weak self] in DictationText.vocabulary(folders: self?.workspace.projects.map(\.name) ?? []) }
-        dictation.onProblem = { [weak self] in self?.failure = $0 }
-        dictation.onText = { [weak self] text, tab, isFirst in
-            guard let self, !exited.contains(tab) else { return }
-            terminals[tab]?.insert(text, startsDictation: isFirst)
-        }
         // An agent can be quit, or die, without saying so.
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -115,15 +113,38 @@ final class AppModel {
 
     // MARK: Dictation
 
-    /// The tab that dictated words would go to: the one on screen with a running shell.
+    /// The tab that dictated words would go to: the one on screen with a running shell, unless its agent has
+    /// a question there, which would take the letters for an answer.
     var dictationTarget: UUID? {
-        guard preview == nil, let id = workspace.currentSession?.id, !exited.contains(id) else { return nil }
+        guard preview == nil, let id = workspace.currentSession?.id, !exited.contains(id),
+              statuses[id] != .waiting else { return nil }
         return id
+    }
+
+    /// The tab on screen cannot be dictated into until its agent has an answer.
+    var isDictationHeldByQuestion: Bool {
+        preview == nil && workspace.currentSession.map { statuses[$0.id] == .waiting } == true
     }
 
     func toggleDictation() { dictation.toggle(into: dictationTarget) }
 
-    /// Another tab, a past conversation or an ended process ends the dictation; its last words still go into its tab.
+    private func connectDictation() {
+        dictation.words = { [weak self] in DictationText.vocabulary(folders: self?.workspace.projects.map(\.name) ?? []) }
+        dictation.onProblem = { [weak self] in self?.failure = $0 }
+        dictation.onEvent = { [weak self] event, tab in self?.terminals[tab]?.dictated(event) }
+    }
+
+    /// For when the input of the tab is no longer the one dictated into: nothing more is typed or erased there.
+    private func dropDictation(in tab: UUID) {
+        terminals[tab]?.dropDictated()
+        endDictation(in: tab)
+    }
+
+    private func endDictation(in tab: UUID) {
+        if dictation.state.tab == tab { dictation.cancel() }
+    }
+
+    /// Another tab or a past conversation ends the dictation; its last words still go into its tab.
     private func followDictationTarget() { dictation.follow(dictationTarget) }
 
     // MARK: Projects and tabs
@@ -282,7 +303,9 @@ final class AppModel {
         let command = session.kind.agent?.command(for: session)
         let id = session.id
         let terminal = Terminal(directory: project.path, statusFile: statusFile(id), command: command,
-                                onTitle: { [weak self] in self?.readTitle(id) }) { [weak self] in
+                                onTitle: { [weak self] in self?.readTitle(id) },
+                                onChange: { [weak self] in self?.endDictation(in: id) }) { [weak self] in
+            self?.dropDictation(in: id)
             self?.exited.insert(id)
             self?.statuses[id] = nil
         }
@@ -292,7 +315,7 @@ final class AppModel {
 
     private func discard(_ id: UUID) {
         // Words still to come are not for the process that may start here next.
-        if dictation.state.tab == id { dictation.cancel() }
+        dropDictation(in: id)
         terminals.removeValue(forKey: id)?.stop()
         statuses[id] = nil
         reports[id] = nil
@@ -354,6 +377,8 @@ final class AppModel {
         if event.startsConversation, let conversation = event.conversation, conversation != session.conversation {
             change { $0.setConversation(conversation, of: id) }
         }
+        // A question on screen would take the letters for an answer. Also when it follows another one.
+        if event.status == .waiting { dropDictation(in: id) }
         guard let status = event.status, statuses[id] != status else { return }
         let previous = statuses[id]
         statuses[id] = status
@@ -378,6 +403,7 @@ final class AppModel {
     /// Only tabs that have reported: before that the agent may still be starting.
     private func noticeEndedAgents() {
         for id in Array(reports.keys) where terminals[id]?.isAtPrompt == true {
+            dropDictation(in: id)
             reports[id] = nil
             statuses[id] = nil
             removeReports(id)
