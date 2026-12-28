@@ -55,13 +55,18 @@ struct ConsoleApp: App {
         .defaultSize(Self.defaultSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About \(AboutInfo().name)") { AboutWindow.show() }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Claude Code") { model.add(.claude) }.keyboardShortcut("n")
                 Button("New Terminal") { model.add(.shell) }.keyboardShortcut("t")
                 Button("Add Folder…") { model.chooseFolder() }.keyboardShortcut("o")
                 Divider()
                 Button("Close Tab") {
-                    if model.preview != nil {
+                    if AboutWindow.isKey {
+                        AboutWindow.close()
+                    } else if model.preview != nil {
                         model.closePreview()
                     } else if let id = model.workspace.selectedSession {
                         model.close(id)

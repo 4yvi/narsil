@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- About window with the version, the author and links to the source code and bug reports.
+
 ## [0.5.0] - 2026-12-25
 
 ### Changed
