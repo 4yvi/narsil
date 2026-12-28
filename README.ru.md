@@ -1,5 +1,7 @@
 ![Narsil: агенты на вкладках, их статусы, лимиты, диктовка, прошлые разговоры и темы](docs/screenshots/hero.ru.gif)
 
+<a href="https://4yvi.ru/videos/narsil-ru.mp4"><img src="docs/watch-ru.svg" width="228" height="76" alt="Смотреть видео"></a>
+
 <img src="docs/icon.png" width="128" alt="">
 
 # Narsil

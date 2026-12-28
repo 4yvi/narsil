@@ -1,5 +1,7 @@
 ![Narsil: agents noticed in tabs, their statuses, plan limits, dictation, past conversations and themes](docs/screenshots/hero.gif)
 
+<a href="https://4yvi.ru/videos/narsil-en.mp4"><img src="docs/watch.svg" width="222" height="76" alt="Watch the video"></a>
+
 <img src="docs/icon.png" width="128" alt="">
 
 # Narsil
