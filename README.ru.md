@@ -114,6 +114,16 @@ xattr -dr com.apple.quarantine /Applications/Narsil.app
 
 Как помочь проекту, написано в [CONTRIBUTING.md](CONTRIBUTING.md), как он устроен, в [docs/architecture.md](docs/architecture.md) (оба на английском).
 
+## Автор
+
+<img src="docs/author.gif" width="96" align="left" alt="">
+
+Narsil делает **Alexey Trofimov**.
+
+[4yvi.ru](https://4yvi.ru) · [Другие проекты](https://github.com/4yvi?tab=repositories) · [Сообщить об ошибке](https://github.com/4yvi/narsil/issues)
+
+<br clear="left">
+
 ## Лицензия
 
 [MIT](LICENSE). Лицензии сторонних компонентов перечислены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

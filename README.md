@@ -107,6 +107,16 @@ No accounts and no analytics. Narsil keeps its list of folders and tabs in `~/Li
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md).
 
+## Author
+
+<img src="docs/author.gif" width="96" align="left" alt="">
+
+Narsil is made by **Alexey Trofimov**.
+
+[4yvi.ru](https://4yvi.ru) · [Other projects](https://github.com/4yvi?tab=repositories) · [Report a bug](https://github.com/4yvi/narsil/issues)
+
+<br clear="left">
+
 ## License
 
 [MIT](LICENSE). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
