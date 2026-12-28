@@ -1,3 +1,5 @@
+![Narsil: agents noticed in tabs, their statuses, plan limits, dictation, past conversations and themes](docs/screenshots/hero.gif)
+
 <img src="docs/icon.png" width="128" alt="">
 
 # Narsil

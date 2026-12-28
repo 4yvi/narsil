@@ -1,3 +1,5 @@
+![Narsil: агенты на вкладках, их статусы, лимиты, диктовка, прошлые разговоры и темы](docs/screenshots/hero.ru.gif)
+
 <img src="docs/icon.png" width="128" alt="">
 
 # Narsil
