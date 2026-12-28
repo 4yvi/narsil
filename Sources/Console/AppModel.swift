@@ -45,6 +45,10 @@ final class AppModel {
     private(set) var recentShown = Set(UserDefaults.standard.stringArray(forKey: "recentShown") ?? [])
     /// What the agents have kept of each folder; read only while it is unfolded.
     private var past: [String: [PastSession]] = [:]
+    /// Folders whose conversations have all been read; of the others only the newest are known.
+    private var pastCounted: Set<String> = []
+    /// Where the lists of past conversations are turned to; the first page unless told.
+    private var recentPages: [String: Int] = [:]
     /// The past conversation on screen in place of the tab.
     private(set) var preview: Preview? {
         didSet { followDictationTarget() }
@@ -60,6 +64,8 @@ final class AppModel {
     @ObservationIgnored private var usageAsked: [Agent: Date] = [:]
     /// Agents that did something since their limits were read. All at launch, to show them at once.
     @ObservationIgnored private var usageStale = Set(Agent.allCases)
+    @ObservationIgnored private let history = History()
+    @ObservationIgnored private var pastReading: Task<Void, Never>?
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
 
     /// `CONSOLE_HOME` keeps a test run away from the real workspace.
@@ -80,6 +86,7 @@ final class AppModel {
             titles = demo.titles
             usage = Demo.usage
             past = demo.past
+            pastCounted = Set(past.keys)
             recentShown = demo.recentShown
             preview = demo.preview.map { Preview(session: $0, terminal: Terminal(text: Demo.text(of: $0))) }
             return
@@ -212,15 +219,17 @@ final class AppModel {
     }
 
     func close(_ id: UUID) {
-        discard(id)
+        // Out of the workspace first: a process is started only for a tab that is in it.
         change { $0.close(id) }
+        discard(id)
         NSApp.dockTile.badgeLabel = badge
         readPast()
     }
 
     func removeProject(_ id: UUID) {
-        workspace.sessions(of: id).forEach { discard($0.id) }
+        let sessions = workspace.sessions(of: id)
         change { $0.removeProject(id) }
+        sessions.forEach { discard($0.id) }
     }
 
     func restart(_ id: UUID) {
@@ -235,30 +244,55 @@ final class AppModel {
 
     // MARK: Past conversations
 
-    /// The last five of the folder that no tab holds; `nil` while they are being read.
-    func recent(of project: Project) -> [PastSession]? {
+    /// A page of the folder's conversations that no tab holds; `nil` while they are being read.
+    /// Without the page itself until all are counted.
+    func recent(of project: Project) -> (sessions: [PastSession], page: Page?)? {
+        guard let past = past[project.path] else { return nil }
         let held = Set(workspace.sessions(of: project.id).compactMap(\.conversation))
-        return past[project.path].map { Array($0.filter { !held.contains($0.id) }.prefix(Self.recentCount)) }
+        let free = past.filter { !held.contains($0.id) }
+        guard pastCounted.contains(project.path) else { return (Array(free.prefix(Self.recentCount)), nil) }
+        let page = Page(recentPages[project.path] ?? 0, of: free.count, size: Self.recentCount)
+        return (Array(free[page.range]), page)
     }
+
+    func turnRecent(_ project: Project, to page: Int) { recentPages[project.path] = page }
 
     func toggleRecent(_ project: Project) {
         if recentShown.remove(project.path) == nil { recentShown.insert(project.path) }
+        recentPages[project.path] = nil
         guard demo == nil else { return }
         UserDefaults.standard.set(Array(recentShown), forKey: "recentShown")
         readPast()
     }
 
     /// The histories are files of the agents, of any size: read away from the main thread.
+    /// A new reading takes the place of the one under way, which must not overwrite it.
     func readPast() {
         guard demo == nil else { return }
-        for project in workspace.projects where recentShown.contains(project.path) {
-            let path = project.path
-            // Room for the ones the tabs hold, which are not listed.
-            let limit = Self.recentCount + workspace.sessions(of: project.id).count
-            Task {
-                past[path] = await Task.detached { History().sessions(of: path, limit: limit) }.value
+        pastReading?.cancel()
+        let projects = workspace.projects.filter { recentShown.contains($0.path) }
+        pastReading = Task { [history] in
+            // The first page at once; counting them all may take a while the first time.
+            for project in projects where !pastCounted.contains(project.path) {
+                // Room for the ones the tabs hold, which are not listed.
+                let limit = Self.recentCount + workspace.sessions(of: project.id).count
+                let newest = await Self.read { history.sessions(of: project.path, limit: limit) }
+                guard !Task.isCancelled else { return }
+                past[project.path] = newest
+            }
+            for project in projects {
+                let all = await Self.read { history.sessions(of: project.path) }
+                guard !Task.isCancelled else { return }
+                past[project.path] = all
+                pastCounted.insert(project.path)
             }
         }
+    }
+
+    /// Away from the main thread, and no longer than the task that asks for it.
+    private static func read(_ sessions: @escaping @Sendable () -> [PastSession]) async -> [PastSession] {
+        let reading = Task.detached { sessions() }
+        return await withTaskCancellationHandler { await reading.value } onCancel: { reading.cancel() }
     }
 
     func show(_ session: PastSession, of project: Project) {
@@ -294,6 +328,8 @@ final class AppModel {
     /// Starts the tab's process the first time the tab is shown.
     func terminal(for session: Session) -> Terminal? {
         if let terminal = terminals[session.id] { return terminal }
+        // SwiftUI may draw a tab once more after it was closed.
+        guard workspace.sessions.contains(where: { $0.id == session.id }) else { return nil }
         if let demo {
             let terminal = Terminal(text: demo.output(of: session.id))
             terminals[session.id] = terminal
@@ -305,9 +341,11 @@ final class AppModel {
         let terminal = Terminal(directory: project.path, statusFile: statusFile(id), command: command,
                                 onTitle: { [weak self] in self?.readTitle(id) },
                                 onChange: { [weak self] in self?.endDictation(in: id) }) { [weak self] in
-            self?.dropDictation(in: id)
-            self?.exited.insert(id)
-            self?.statuses[id] = nil
+            // Not for a tab that is closed by now.
+            guard let self, terminals[id] != nil else { return }
+            dropDictation(in: id)
+            exited.insert(id)
+            statuses[id] = nil
         }
         terminals[id] = terminal
         return terminal

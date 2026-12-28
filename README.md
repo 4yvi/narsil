@@ -27,7 +27,7 @@ A native macOS terminal for working with coding agents: Claude Code, Codex and O
 - **Notifications** and a Dock badge when a tab that needs you is not in front.
 - **Plan limits** at the foot of the sidebar: session, week and per-model, with the time they reset. A bar turns red at 90%.
 - **Restored after a restart**: the same folders and tabs, and the agents resume their conversations.
-- **Past sessions**: unfold Recent under a folder to see its last five conversations of any agent, read one as it looked in the terminal, and press Restore (⌘Return) to continue it.
+- **Past sessions**: unfold Recent under a folder to see its past conversations with any agent, five at a time with arrows to older ones, read one as it looked in the terminal, and press Restore (⌘Return) to continue it.
 - **Links**: ⌘-click opens a web address; a file path is shown in Finder.
 - A colour palette made to be read on a dark window.
 

@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import Synchronization
 
 /// A conversation an agent has kept on disk.
 public struct PastSession: Identifiable, Equatable, Sendable {
@@ -28,6 +29,29 @@ public enum TranscriptEntry: Equatable, Sendable {
     case note(String)
 }
 
+/// What was found in the files of conversations, so that only new and changed ones are read again.
+private final class HistoryMemory: Sendable {
+    struct Stamp: Equatable {
+        let date: Date
+        let size: Int
+    }
+
+    struct Found {
+        let folder: String
+        let session: PastSession
+    }
+
+    /// `found` is `nil` for a file that holds no conversation to list.
+    private let files = Mutex<[URL: (stamp: Stamp, found: Found?)]>([:])
+
+    func found(in url: URL, _ stamp: Stamp, read: () -> Found?) -> Found? {
+        if let known = files.withLock({ $0[url] }), known.stamp == stamp { return known.found }
+        let found = read()
+        files.withLock { $0[url] = (stamp, found) }
+        return found
+    }
+}
+
 /// Reads the histories the three agents keep, and changes nothing in them.
 public struct History: Sendable {
     private let claude: URL
@@ -35,6 +59,8 @@ public struct History: Sendable {
     private let openCode: URL
     /// How much of the end of a long conversation is shown.
     private let window: Int
+    /// Shared by the copies of this value.
+    private let memory = HistoryMemory()
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, window: Int = 2_000_000) {
         claude = home.appending(path: ".claude/projects")
@@ -43,8 +69,8 @@ public struct History: Sendable {
         self.window = window
     }
 
-    /// The newest conversations started in `folder`, of all agents together.
-    public func sessions(of folder: String, limit: Int) -> [PastSession] {
+    /// The newest conversations started in `folder`, of all agents together. Not all of them once the task is cancelled.
+    public func sessions(of folder: String, limit: Int = .max) -> [PastSession] {
         let all = claudeSessions(folder, limit) + codexSessions(folder, limit) + openCodeSessions(folder, limit)
         return Array(all.sorted { $0.date > $1.date }.prefix(limit))
     }
@@ -71,25 +97,32 @@ public struct History: Sendable {
     private func claudeSessions(_ folder: String, _ limit: Int) -> [PastSession] {
         let directory = claude.appending(path: Self.claudeFolder(folder))
         var found: [PastSession] = []
-        for (url, date) in Self.newest(in: directory, where: { $0.pathExtension == "jsonl" }) {
-            guard found.count < limit else { break }
-            let head = Self.records(url, first: 262_144)
-            let tail = Self.records(url, last: 262_144)
-            // `claude -p` and the SDK, such as the question about plan limits, are not conversations.
-            let entrypoint = head.lazy.compactMap { $0["entrypoint"] as? String }.first
-            if entrypoint?.hasPrefix("sdk") == true || tail.contains(where: { $0["type"] as? String == "continued-in" }) {
-                continue
+        for (url, stamp) in Self.newest(in: directory, where: { $0.pathExtension == "jsonl" }) {
+            guard found.count < limit, !Task.isCancelled else { break }
+            let file = memory.found(in: url, stamp) {
+                claudeSession(url, stamp.date).map { .init(folder: folder, session: $0) }
             }
-            func last(_ type: String, _ key: String) -> String? {
-                tail.last { $0["type"] as? String == type }?[key] as? String
-            }
-            let title = last("custom-title", "customTitle") ?? last("ai-title", "aiTitle")
-                ?? last("agent-name", "agentName") ?? Self.firstPrompt(claudeEntries(head)) ?? last("last-prompt", "lastPrompt")
-            guard let title else { continue }
-            found.append(PastSession(agent: .claude, id: url.deletingPathExtension().lastPathComponent,
-                                     title: Self.oneLine(title), date: date, source: url))
+            if let file { found.append(file.session) }
         }
         return found
+    }
+
+    private func claudeSession(_ url: URL, _ date: Date) -> PastSession? {
+        let head = Self.records(url, first: 262_144)
+        let tail = Self.records(url, last: 262_144)
+        // `claude -p` and the SDK, such as the question about plan limits, are not conversations.
+        let entrypoint = head.lazy.compactMap { $0["entrypoint"] as? String }.first
+        if entrypoint?.hasPrefix("sdk") == true || tail.contains(where: { $0["type"] as? String == "continued-in" }) {
+            return nil
+        }
+        func last(_ type: String, _ key: String) -> String? {
+            tail.last { $0["type"] as? String == type }?[key] as? String
+        }
+        let title = last("custom-title", "customTitle") ?? last("ai-title", "aiTitle")
+            ?? last("agent-name", "agentName") ?? Self.firstPrompt(claudeEntries(head)) ?? last("last-prompt", "lastPrompt")
+        guard let title else { return nil }
+        return PastSession(agent: .claude, id: url.deletingPathExtension().lastPathComponent,
+                           title: Self.oneLine(title), date: date, source: url)
     }
 
     private func claudeTranscript(_ url: URL) -> [TranscriptEntry] {
@@ -156,17 +189,24 @@ public struct History: Sendable {
 
     private func codexSessions(_ folder: String, _ limit: Int) -> [PastSession] {
         var found: [PastSession] = []
-        for (url, date) in Self.newest(in: codex, deep: true, where: { $0.lastPathComponent.hasPrefix("rollout-") }) {
-            guard found.count < limit else { break }
-            let head = Self.records(url, first: 262_144)
-            guard let meta = head.first(where: { $0["type"] as? String == "session_meta" })?["payload"] as? [String: Any],
-                  meta["cwd"] as? String == folder, let id = meta["id"] as? String else { continue }
-            // Subagents describe their source as an object; `codex exec` runs one task and ends.
-            if let source = meta["source"], (source as? String).map({ $0 == "exec" }) ?? true { continue }
-            guard let title = Self.firstPrompt(codexEntries(head)) else { continue }
-            found.append(PastSession(agent: .codex, id: id, title: Self.oneLine(title), date: date, source: url))
+        for (url, stamp) in Self.newest(in: codex, deep: true, where: { $0.lastPathComponent.hasPrefix("rollout-") }) {
+            guard found.count < limit, !Task.isCancelled else { break }
+            let file = memory.found(in: url, stamp) { codexSession(url, stamp.date) }
+            if let file, file.folder == folder { found.append(file.session) }
         }
         return found
+    }
+
+    /// Of any folder: Codex keeps them all together.
+    private func codexSession(_ url: URL, _ date: Date) -> HistoryMemory.Found? {
+        let head = Self.records(url, first: 262_144)
+        guard let meta = head.first(where: { $0["type"] as? String == "session_meta" })?["payload"] as? [String: Any],
+              let folder = meta["cwd"] as? String, let id = meta["id"] as? String else { return nil }
+        // Subagents describe their source as an object; `codex exec` runs one task and ends.
+        if let source = meta["source"], (source as? String).map({ $0 == "exec" }) ?? true { return nil }
+        guard let title = Self.firstPrompt(codexEntries(head)) else { return nil }
+        return .init(folder: folder, session: PastSession(agent: .codex, id: id, title: Self.oneLine(title),
+                                                          date: date, source: url))
     }
 
     private func codexTranscript(_ url: URL) -> [TranscriptEntry] {
@@ -269,18 +309,19 @@ public struct History: Sendable {
     // MARK: Reading
 
     private static func newest(in directory: URL, deep: Bool = false,
-                               where matches: (URL) -> Bool) -> [(URL, Date)] {
+                               where matches: (URL) -> Bool) -> [(URL, HistoryMemory.Stamp)] {
         let manager = FileManager.default
-        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         let files: [URL] = if deep {
             manager.enumerator(at: directory, includingPropertiesForKeys: keys)?.compactMap { $0 as? URL } ?? []
         } else {
             (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
         }
         return files.filter(matches).map { url in
-            (url, (try? url.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? .distantPast)
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            return (url, .init(date: values?.contentModificationDate ?? .distantPast, size: values?.fileSize ?? 0))
         }
-        .sorted { $0.1 > $1.1 }
+        .sorted { $0.1.date > $1.1.date }
     }
 
     /// The JSON lines at the start or the end of a file; a line cut in two is left out.

@@ -6,6 +6,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added
 - About window with the version, the author and links to the source code and bug reports.
+- Recent shows how many past sessions the folder has, and two arrows turn to older and newer ones, five at a time.
+
+### Fixed
+- Closing the tab on screen no longer starts its shell, and the agent in it, once more out of sight.
 
 ## [0.5.0] - 2026-12-25
 

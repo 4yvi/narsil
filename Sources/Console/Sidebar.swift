@@ -78,21 +78,33 @@ struct RecentRows: View {
 
     var body: some View {
         let isShown = model.recentShown.contains(project.path)
-        SidebarRow(isSelected: false) {
-            model.toggleRecent(project)
-        } label: {
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .rotationEffect(.degrees(isShown ? 90 : 0))
-                .frame(width: 20)
-            Text("Recent").font(.callout)
-            Spacer()
+        let recent = isShown ? model.recent(of: project) : nil
+        let page = recent?.page.flatMap { $0.total > 0 ? $0 : nil }
+        HStack(spacing: 2) {
+            SidebarRow(isSelected: false) {
+                model.toggleRecent(project)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(isShown ? 90 : 0))
+                    .frame(width: 20)
+                Text("Recent").font(.callout).fixedSize()
+                Spacer(minLength: 0)
+                if let page {
+                    Text(page.title).font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .accessibilityLabel("Recent")
+            .accessibilityValue([isShown ? "shown" : "hidden", page?.spokenTitle].compactMap(\.self).joined(separator: ", "))
+            if let page, !(page.isFirst && page.isLast) {
+                pageButton("Newer sessions", "chevron.up", to: page.index - 1).disabled(page.isFirst)
+                pageButton("Older sessions", "chevron.down", to: page.index + 1).disabled(page.isLast)
+            }
         }
         .foregroundStyle(.secondary)
         .padding(.leading, 14)
-        .accessibilityValue(isShown ? "shown" : "hidden")
 
-        if isShown, let sessions = model.recent(of: project) {
+        if let sessions = recent?.sessions {
             ForEach(sessions) { session in
                 SidebarRow(isSelected: model.preview?.session.id == session.id) {
                     model.show(session, of: project)
@@ -113,6 +125,19 @@ struct RecentRows: View {
                     .padding(.vertical, 3)
             }
         }
+    }
+
+    private func pageButton(_ title: String, _ icon: String, to page: Int) -> some View {
+        Button { model.turnRecent(project, to: page) } label: {
+            Image(systemName: icon)
+                .font(.caption2.weight(.semibold))
+                .frame(width: 22, height: 22)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .hoverHighlight(cornerRadius: 6)
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     /// The time for today, the day otherwise.

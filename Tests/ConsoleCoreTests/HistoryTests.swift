@@ -46,6 +46,19 @@ private func write(_ records: [[String: Any]], to url: URL) throws {
         .prompt("fix the test"), .answer("Looking."),
         .action(name: "Bash", detail: "npm test", result: "1 failed")
     ])
+    // Remembered, but not once the file has changed.
+    try write([["type": "ai-title", "aiTitle": "Renamed since"]], to: folder.appending(path: "abc.jsonl"))
+    #expect(history.sessions(of: "/tmp/shop").map(\.title) == ["Renamed since"])
+}
+
+@Test func pagesOfPastSessions() {
+    func page(_ index: Int, of total: Int) -> Page { Page(index, of: total, size: 5) }
+    #expect([0, 1, 14].map { page($0, of: 71).title } == ["1–5 of 71", "6–10 of 71", "71 of 71"])
+    #expect(page(14, of: 71).range == 70..<71 && page(14, of: 71).isLast && !page(13, of: 71).isLast)
+    #expect(page(0, of: 5).title == "5" && page(0, of: 5).isLast)
+    #expect(page(0, of: 0).range.isEmpty && page(0, of: 0).isLast)
+    // The list has shrunk: the last page there is.
+    #expect(page(2, of: 10).title == "6–10 of 10")
 }
 
 @Test func codexConversationsOfTheFolder() throws {
