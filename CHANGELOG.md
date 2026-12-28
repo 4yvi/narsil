@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 ### Added
 - About window with the version, the author and links to the source code and bug reports.
 - Recent shows how many past sessions the folder has, and two arrows turn to older and newer ones, five at a time.
