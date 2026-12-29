@@ -7,6 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
     var model: AppModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openLink(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass),
+                                                     andEventID: AEEventID(kAEGetURL))
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         // Notifications need a bundle; `swift run` has none.
@@ -30,9 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
     }
 
     /// The scheme is not declared in Info.plist on purpose: macOS still delivers a link addressed to this very app,
-    /// while web pages cannot call it.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        guard let pid = urls.lazy.compactMap(TabLink.pid).first else { return }
+    /// while web pages cannot call it. Not `application(_:open:)`: before calling it SwiftUI closes the window
+    /// and opens it again.
+    @objc private func openLink(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
+              let url = URL(string: text), let pid = TabLink.pid(from: url) else { return }
         // There are no tabs to choose from before the window has appeared.
         model?.select(tabOf: pid)
         showMainWindow()

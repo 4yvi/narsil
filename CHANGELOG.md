@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
+### Fixed
+- The window no longer disappears for a moment when another program opens a tab.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

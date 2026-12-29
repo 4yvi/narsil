@@ -20,6 +20,7 @@ Another program sends `narsil://tab?pid=N`, where N is the process of an agent. 
 
 - The window comes to the front, out of the Dock too, even when no tab is found. Links of any other form select nothing.
 - The scheme is not declared in `Info.plist`, so web pages cannot call it. macOS delivers the link when it is addressed to the app itself: `NSWorkspace.open(_:withApplicationAt:configuration:)` or `open -a`. If Narsil is not running, this starts it.
+- The app handles the Apple event itself, not through `application(_:open:)`: there SwiftUI first closes the window and opens it again.
 - Inside tmux or screen no tab is found: the processes there belong to its server, not to the shell of the tab.
 
 ## Past conversations
