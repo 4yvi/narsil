@@ -117,7 +117,7 @@ xattr -dr com.apple.quarantine /Applications/Narsil.app
 
 ## Автор
 
-<img src="docs/author.gif" width="96" align="left" alt="">
+<img src="docs/author.gif" width="113" align="left" alt="">
 
 Narsil делает **Alexey Trofimov**.
 
