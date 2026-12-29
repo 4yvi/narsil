@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
+### Added
+- Another program can open the tab that a process runs in, with the link `narsil://tab?pid=N` addressed to Narsil.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

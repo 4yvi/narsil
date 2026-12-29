@@ -87,6 +87,11 @@ final class Terminal: NSObject, @preconcurrency LocalProcessTerminalViewDelegate
         view.process.running && tcgetpgrp(view.process.childfd) == view.process.shellPid
     }
 
+    /// The process of the shell while it runs. SwiftTerm may keep the number of one that has ended.
+    var shell: Int32? {
+        view.process.running && view.process.shellPid > 1 ? view.process.shellPid : nil
+    }
+
     /// Types what is dictated.
     func dictated(_ event: DictationEvent) { typist.take(event) }
 

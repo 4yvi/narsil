@@ -29,6 +29,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
         handler([.banner, .sound])
     }
 
+    /// The scheme is not declared in Info.plist on purpose: macOS still delivers a link addressed to this very app,
+    /// while web pages cannot call it.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let pid = urls.lazy.compactMap(TabLink.pid).first else { return }
+        // There are no tabs to choose from before the window has appeared.
+        model?.select(tabOf: pid)
+        showMainWindow()
+    }
+
+    /// Also out of the Dock. The About window is a panel, and so are the system's own.
+    private func showMainWindow() {
+        let window = NSApp.windows.first { !($0 is NSPanel) && $0.styleMask.contains(.titled) }
+        if let window, window.isMiniaturized { window.deminiaturize(nil) }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) { model?.readPast() }
 
     func applicationWillTerminate(_ notification: Notification) { model?.stopAll() }

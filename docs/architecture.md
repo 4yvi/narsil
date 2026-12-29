@@ -14,6 +14,14 @@ Two targets:
 
 Claude Code and Codex hooks share one JSON shape (`hook_event_name`, `session_id`, `tool_name`). OpenCode 2 runs a shared server that does not know which tab it works for, so its plugin (`plugins/opencode/tui.ts`) runs in the terminal UI and writes the same shape.
 
+## Opening a tab from another program
+
+Another program sends `narsil://tab?pid=N`, where N is the process of an agent. From N the app goes up the parents, 20 processes at most, to the first one that is the shell of a tab, and selects that tab. Only shells that still run count. `TabLink` (ConsoleCore, tested) reads the link and does the search.
+
+- The window comes to the front, out of the Dock too, even when no tab is found. Links of any other form select nothing.
+- The scheme is not declared in `Info.plist`, so web pages cannot call it. macOS delivers the link when it is addressed to the app itself: `NSWorkspace.open(_:withApplicationAt:configuration:)` or `open -a`. If Narsil is not running, this starts it.
+- Inside tmux or screen no tab is found: the processes there belong to its server, not to the shell of the tab.
+
 ## Past conversations
 
 `History` reads what each agent keeps and writes nothing: the JSON lines of Claude Code (`~/.claude/projects/<folder>`) and Codex (`~/.codex/sessions`), and OpenCode's SQLite database. These formats are the agents' own and may change; what is not understood is left out. Claude Code files grow to tens of megabytes, so only their start and end are read. `Transcript` turns a conversation into text with the 16 ANSI colours, stripped of control characters, which a terminal without a process shows.

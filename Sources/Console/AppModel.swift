@@ -207,6 +207,22 @@ final class AppModel {
         if let view = terminals[session]?.view { view.window?.makeFirstResponder(view) }
     }
 
+    /// Opens the tab that the process runs in, if there is one.
+    func select(tabOf pid: Int32) {
+        var shells: [Int32: UUID] = [:]
+        for (id, terminal) in terminals {
+            if let shell = terminal.shell { shells[shell] = id }
+        }
+        if let id = TabLink.tab(of: pid, shells: shells, parent: Self.parent) { select(session: id) }
+    }
+
+    private static func parent(of pid: Int32) -> Int32? {
+        var info = proc_bsdshortinfo()
+        let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size else { return nil }
+        return Int32(info.pbsi_ppid)
+    }
+
     func selectTab(at index: Int) {
         let tabs = workspace.orderedSessions
         if tabs.indices.contains(index) { select(session: tabs[index].id) }

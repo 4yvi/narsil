@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="$ROOT/dist/Narsil.app"
 
-VERSION="0.6.0"
+VERSION="0.7.0"
 if [[ -n "${1:-}" && "${1:-}" != "--install" ]]; then VERSION="$1"; fi
 
 cd "$ROOT"
