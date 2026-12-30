@@ -24,6 +24,8 @@ final class Dictation {
     /// The first language of the system that can be dictated.
     private var systemLanguage: String?
     private var chosenLanguage = UserDefaults.standard.string(forKey: "dictationLanguage")
+    private var chosenEngine = UserDefaults.standard.string(forKey: "dictationEngine")
+        .flatMap(DictationEngine.init) ?? .automatic
 
     /// Set by the owner: passes on to a tab what it has to type, shows a problem, and names the words to expect.
     @ObservationIgnored var onEvent: (DictationEvent, UUID) -> Void = { _, _ in }
@@ -33,6 +35,7 @@ final class Dictation {
     /// The demo only shows the look: no microphone and no recognition.
     private let isDemo: Bool
     @ObservationIgnored private var listener: SpeechListener?
+    @ObservationIgnored private let helper = GigaHelper()
     @ObservationIgnored private var run = 0
 
     init(isDemo: Bool) {
@@ -54,12 +57,33 @@ final class Dictation {
             chosenLanguage = newValue
             guard !isDemo else { return }
             UserDefaults.standard.set(newValue, forKey: "dictationLanguage")
-            if state.isOn, let tab = state.tab {
-                state.finish()
-                state.startAfterwards(into: tab)
-                listener?.finish()
-            }
+            startAnew()
         }
+    }
+
+    /// Whether there is another engine than Apple's to choose.
+    var hasEngines: Bool { GigaHelper.isBundled && !isDemo }
+
+    /// Remembered too, and changed like the language.
+    var engine: DictationEngine {
+        get { chosenEngine }
+        set {
+            guard newValue != chosenEngine else { return }
+            chosenEngine = newValue
+            UserDefaults.standard.set(newValue.rawValue, forKey: "dictationEngine")
+            startAnew()
+        }
+    }
+
+    /// The one the next dictation begins with.
+    var engineInUse: DictationEngine { engine.resolved(language: language, hasGiga: hasEngines) }
+
+    /// The words said so far are written first.
+    private func startAnew() {
+        guard state.isOn, let tab = state.tab else { return }
+        state.finish()
+        state.startAfterwards(into: tab)
+        listener?.finish()
     }
 
     /// Safe at any moment: starts, stops, or starts again once the last words are written.
@@ -87,6 +111,12 @@ final class Dictation {
         listener = nil
     }
 
+    /// The app is about to end.
+    func quit() {
+        cancel()
+        helper.quit()
+    }
+
     /// `target` is the tab on screen now. Speech goes on into no other than the one it was started in.
     func follow(_ target: UUID?) {
         if state.next != nil { state.forgetNext(unless: target) }
@@ -100,13 +130,19 @@ final class Dictation {
             take(.listening, of: run)
             return take(.draft("then add a test for the empty cart"), of: run)
         }
-        let listener = SpeechListener(words: words(), onEvent: { [weak self] in self?.take($0, of: run) },
+        let listener = SpeechListener(onEvent: { [weak self] in self?.take($0, of: run) },
                                       onProblem: { [weak self] in self?.onProblem($0) })
         self.listener = listener
-        listener.start { [weak self] in
-            await self?.loadLanguages()
-            return self?.language.map { Locale(identifier: $0) }
-        }
+        listener.start { [weak self] in await self?.recognizers() ?? [] }
+    }
+
+    /// The one to use, then the one to do with if its model cannot be downloaded.
+    private func recognizers() async -> [any Recognizer] {
+        await loadLanguages()
+        let apple = AppleRecognizer(locale: language.map { Locale(identifier: $0) }, words: words())
+        guard engineInUse == .gigaam else { return [apple] }
+        let giga = GigaRecognizer(helper: helper)
+        return engine == .automatic ? [giga, apple] : [giga]
     }
 
     private func take(_ event: DictationEvent, of run: Int) {

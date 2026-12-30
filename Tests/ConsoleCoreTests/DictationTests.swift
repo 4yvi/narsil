@@ -243,3 +243,40 @@ func aSentInputNeedsNoSpace(key: String) {
     #expect(words.count { $0 == "git" } == 1)
     #expect(words.contains("pull request"))
 }
+
+@Test func russianGoesToGigaUnlessAnotherEngineIsChosen() {
+    #expect(DictationEngine.automatic.resolved(language: "ru_RU", hasGiga: true) == .gigaam)
+    #expect(DictationEngine.automatic.resolved(language: "en_US", hasGiga: true) == .apple)
+    #expect(DictationEngine.automatic.resolved(language: nil, hasGiga: true) == .apple)
+    #expect(DictationEngine.gigaam.resolved(language: nil, hasGiga: true) == .gigaam)
+    #expect(DictationEngine.apple.resolved(language: "ru_RU", hasGiga: true) == .apple)
+    #expect(DictationEngine.gigaam.resolved(language: "ru_RU", hasGiga: false) == .apple)
+}
+
+@Test(arguments: [
+    ("Клод Кот опять упал, открой клауд код. Поправь в клод коде", "Claude Code опять упал, открой Claude Code. Поправь в Claude Code"),
+    ("get push и гит статус", "git push и git status"),
+    ("Гет коммит, get пуш, гит ребейз", "git commit, git push, git rebase"),
+    ("собери Нарсила и Norseel", "собери Narsil и Narsil"),
+    ("создай ворктри или work tree", "создай worktree или worktree")
+])
+func misheardNamesAreRepaired(heard: String, meant: String) {
+    #expect(DictationText.repaired(heard) == meant)
+}
+
+@Test(arguments: ["get status", "GetStatus", "get commit", "вот код", "кодекс", "репозиторий гит", "network3"])
+func whatMayBeMeantIsLeft(text: String) {
+    #expect(DictationText.repaired(text) == text)
+}
+
+@Test func phrasesOfOneDictationFollowEachOther() {
+    var line = Line()
+    line.draft("привет как")
+    line.confirm("Привет, как дела.")
+    line.erased = 0
+    line.draft(" сделай")
+    line.confirm(" Сделай push.")
+    line.end()
+    #expect(line.text == "Привет, как дела. Сделай push.")
+    #expect(line.erased == "сделай".count)
+}

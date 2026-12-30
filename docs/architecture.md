@@ -1,9 +1,11 @@
 # Architecture
 
-Two targets:
+Targets:
 
 - `ConsoleCore`: no UI, tested. `Workspace` (folders and tabs, saved as JSON), `Agent` and `HookEvent` (what an agent reports and how to resume it), `Usage` (plan limits), `History` (past conversations) and `Transcript` (their text for the terminal).
 - `Console`: SwiftUI. `AppModel` holds the state; `TerminalView.swift` keeps the process of a tab alive as long as the tab (SwiftTerm). `Theme.swift` holds the colours of both themes, `Glass.swift` what lies under the panels.
+- `SpeechCore`: no UI, tested. What the app and the speech helper share: how speech is cut into phrases (`LivePhrase`), their pipe (`SpeechWire`), the files of the model (`ModelCatalog`).
+- `narsil-speech` (`Sources/NarsilSpeech`): the helper that runs GigaAM on ONNX Runtime. Built only when `scripts/build-native.sh` has put the library into `Vendor`; without it dictation uses Apple only.
 
 ## How a tab learns what its agent does
 
@@ -29,14 +31,15 @@ Another program sends `narsil://tab?pid=N`, where N is the process of an agent. 
 
 ## Dictation
 
-Narsil records the microphone and recognises speech with `SpeechAnalyzer` and `DictationTranscriber` (`SpeechTranscriber` does not know Russian).
+Narsil records the microphone and recognises speech on the Mac with one of two engines: Apple's `SpeechAnalyzer` and `DictationTranscriber` (`SpeechTranscriber` does not know Russian), or GigaAM. `DictationEngine` (tested) chooses: Automatic takes GigaAM for Russian.
 
 - `DictationState` (ConsoleCore, tested): off, preparing, listening, finishing, and the tab the dictation writes into. Every start has a number and events of an earlier one are dropped. `DictatedInput` (tested as well) works out what to erase and what to type to get from the words typed so far to the newest ones: only the end that differs, only what was typed since the last key, never confirmed words. It also puts a space between two dictations. `DictationText` takes line breaks and control characters out, so that nothing dictated can press Return.
 - `Dictation`: the button's actions and the languages. A start asked for while the last words are being written waits for them.
-- `SpeechListener`: one dictation, used once. Access, language, model (`AssetInventory`), analyzer, microphone; then the end, which may take 5 seconds before an unconfirmed draft is left as it is.
+- `SpeechListener`: one dictation, used once. Access, language, recognizer, microphone; then the end, which may take 5 seconds before an unconfirmed draft is left as it is.
+- `Recognizer`: what turns the sound into drafts and phrases. `AppleRecognizer` (model from `AssetInventory`, analyzer) and `GigaRecognizer`, see below.
 - `Typist`: one for each terminal, carries out the steps of `DictatedInput`. Erasing (DEL, one for each character) and typing are separate writes, and the next waits until the program has read the one before (`FIONREAD`, 0.6 seconds at most): a program that finds both in one read may only erase. Newer words replace those still waiting.
 - `AudioInput`: `AVAudioEngine`, a new one after each change of device. The button says it listens only once sound has arrived, and the dictation stops with a message after 6 seconds without any.
-- `AudioSink`: the tap. It runs on a thread of the audio system and must not belong to the main actor. It converts to the format of the analyzer and takes the first channel of several.
+- `AudioSink`: the tap. It runs on a thread of the audio system and must not belong to the main actor. It converts to the format of the recognizer and takes the first channel of several.
 
 Words go the way of the keys, not as a paste. Once anything else gets into the input the cursor is no longer known to be after them, so a key, a paste or a click in the terminal ends the dictation: what was heard is typed first, then the key goes through untouched, and later results are dropped. SwiftTerm sends keys past anything a subclass can override, hence the event monitor in `LinkTerminalView`.
 
@@ -45,6 +48,25 @@ A tab whose agent asks for permission (`waiting`), whose agent or process ends, 
 A program that reads whole lines from the terminal (`cat`, `read`) erases by the byte, as macOS does not count UTF-8 there unless told, so corrected Cyrillic comes out broken in it, as it does with the Backspace key.
 
 Only `NSMicrophoneUsageDescription` is needed: `NSSpeechRecognitionUsageDescription` belongs to the older `SFSpeechRecognizer`. macOS ends a program that asks for the microphone without that text, so an unbundled `swift run` shows a message instead. macOS may count the programs in the tabs as Narsil when they use the microphone.
+
+### GigaAM
+
+The model reads whole phrases and is fast enough (0.1 s for 6 s of speech on an M1 Pro) to read the open one again and again, so there is no streaming model.
+
+- `ModelDownloader` brings the five files at the first dictation, from a fixed revision, and compares their SHA-256 before they get their names. They lie in `Application Support/Narsil/Models`, whatever `CONSOLE_HOME` says. If that fails under Automatic, the same dictation goes on with Apple.
+- `GigaHelper` keeps one process of `narsil-speech` for 5 minutes after the last dictation. Every dictation is a run with a number; lines of another run or of a process already given up are dropped. A process that is not ready in 20 seconds, or does not answer a cancel in 2, is ended. A crash ends the dictation with a message, and the next one starts a new process.
+- `SpeechProcess` has the pipes. The app's ends are closed on exec, or the shells of the tabs would hold them open, and writing to a dead process gives an error instead of `SIGPIPE`.
+- The helper first runs itself anew inside `sandbox-exec` without the network, and only then reads its input and loads the library. It leaves when its input closes.
+
+To the helper go frames, little-endian: `u8 kind, 3 zero bytes, u32 n`, then the body. 1 `start` (n is the number of the run), 2 `audio` (n samples, Float32, 16 kHz mono, 16000 at most), 3 `end` (recognise the rest), 4 `cancel`. Both of the last are answered with `done`. Back come lines of JSON: `ready`, `draft {run, text}`, `text {run, text}` (a phrase is over; empty when only its draft has to go), `done {run}`.
+
+`LivePhrase` works on windows of 32 ms with the chance of speech from Silero VAD:
+
+- A phrase ends after 3 seconds of silence: a cut at a short pause would put a full stop and a capital letter in the middle of a sentence. After 10 seconds half a second is enough, and at 20 it is cut in the longest silence of its second half.
+- While someone speaks, a draft is read every 0.3 seconds or twice the time the last one took, without the punctuation at its end. Half a second into a pause the phrase is read once more, with punctuation, and that text stands if nothing else is said.
+- Less than 0.25 seconds of speech is not recognised at all: on silence the model invents words.
+
+`DictationText.repaired` writes names the model does not know as they are written (`клод код` is Claude Code). Only what is no word or phrase of its own may be in that list. It is applied to drafts too, or their end would be typed twice.
 
 ## Adding an agent
 

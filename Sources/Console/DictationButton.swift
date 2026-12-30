@@ -2,7 +2,8 @@ import ConsoleCore
 import SwiftUI
 
 /// Starts and stops dictation into the current tab. Colours flow round it while Narsil listens;
-/// a spinner stands for the moments before and after, an arrow for a download. The languages are in its context menu.
+/// a spinner stands for the moments before and after, an arrow or a filling circle for a download. The engines and
+/// the languages are in its context menu.
 struct DictationButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,6 +14,8 @@ struct DictationButton: View {
             switch state.phase {
             case .off: Image(systemName: "mic")
             case .listening: Image(systemName: "mic.fill")
+            case .preparing(.download(_, let percent?)):
+                ProgressView(value: Double(percent), total: 100).progressViewStyle(.circular).controlSize(.small)
             case .preparing(.download):
                 Image(systemName: "arrow.down.circle").symbolEffect(.pulse, isActive: !reduceMotion)
             case .preparing, .finishing: ProgressView().controlSize(.small)
@@ -31,7 +34,7 @@ struct DictationButton: View {
         }
         .hoverHighlight(cornerRadius: PanelButtonStyle.roundSize / 2)
         .help(help)
-        .contextMenu { DictationLanguageMenu(dictation: model.dictation) }
+        .contextMenu { DictationMenu(dictation: model.dictation) }
         .accessibilityLabel("Dictation")
         .accessibilityValue(state.phase.title)
         .accessibilityAddTraits(state.isOn ? .isSelected : [])
@@ -45,14 +48,23 @@ struct DictationButton: View {
         if model.isDictationHeldByQuestion { return "The agent is waiting for your answer. Dictate after you give it." }
         guard model.dictationTarget != nil else { return "Open a tab to dictate into" }
         let language = model.dictation.language.map { " in \(DictationLanguage.name($0))" } ?? ""
-        return "Dictate\(language) (⇧⌘D). Right-click to change the language."
+        guard model.dictation.hasEngines else { return "Dictate\(language) (⇧⌘D). Right-click to change the language." }
+        let engine = model.dictation.engineInUse
+        // GigaAM does not follow the language of Apple's recognition.
+        return "Dictate\(engine == .gigaam ? "" : language) with \(engine.name) (⇧⌘D). Right-click to change the language or the engine."
     }
 }
 
-private struct DictationLanguageMenu: View {
+private struct DictationMenu: View {
     @Bindable var dictation: Dictation
 
     var body: some View {
+        if dictation.hasEngines {
+            Picker("Speech Recognition", selection: $dictation.engine) {
+                ForEach(DictationEngine.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.inline)
+        }
         Picker("Dictation Language", selection: $dictation.language) {
             ForEach(dictation.nearLanguages) { Text($0.name).tag(String?.some($0.id)) }
         }
@@ -66,6 +78,16 @@ private struct DictationLanguageMenu: View {
     }
 }
 
+private extension DictationEngine {
+    var name: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .apple: "Apple"
+        case .gigaam: "GigaAM"
+        }
+    }
+}
+
 private extension DictationState.Phase {
     var title: String {
         switch self {
@@ -73,7 +95,8 @@ private extension DictationState.Phase {
         case .preparing(.start): "Getting ready to listen…"
         case .preparing(.access): "Waiting for access to the microphone…"
         case .preparing(.microphone): "Switching the microphone…"
-        case .preparing(.download(let language)): "Downloading \(language) from Apple…"
+        case .preparing(.download(let model, let percent)):
+            "Downloading \(model)\(percent.map { ", \($0)%" } ?? "")…"
         case .listening: "Listening"
         case .finishing: "Typing the last words…"
         }

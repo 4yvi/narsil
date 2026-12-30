@@ -1,11 +1,10 @@
 import AVFoundation
-import Speech
 
 /// Takes the sound on the thread of the audio system and hands it to the recognition in the format that wants.
 /// Belongs to no actor: code of the main one would crash there. The lock guards everything that changes.
 final class AudioSink: @unchecked Sendable {
     private let format: AVAudioFormat
-    private let output: AsyncStream<AnalyzerInput>.Continuation
+    private let output: Recognizer.Sink
     /// The first sound after a start. Called on the thread of the audio system.
     private let onSound: @Sendable () -> Void
     private let lock = NSLock()
@@ -14,7 +13,7 @@ final class AudioSink: @unchecked Sendable {
     private var hasEverTaken = false
     private var last = SuspendingClock.now
 
-    init(format: AVAudioFormat, output: AsyncStream<AnalyzerInput>.Continuation, onSound: @escaping @Sendable () -> Void) {
+    init(format: AVAudioFormat, output: @escaping Recognizer.Sink, onSound: @escaping @Sendable () -> Void) {
         self.format = format
         self.output = output
         self.onSound = onSound
@@ -39,7 +38,7 @@ final class AudioSink: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let converted = convert(buffer) else { return }
-        output.yield(AnalyzerInput(buffer: converted))
+        output(converted)
         hasEverTaken = true
         last = .now
         if !hasSound {

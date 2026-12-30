@@ -17,8 +17,21 @@ public enum DictationEvent: Equatable, Sendable {
 /// What a dictation waits for before it listens.
 public enum DictationWait: Equatable, Sendable {
     case start, access, microphone
-    /// Of the model of a language, by its name.
-    case download(String)
+    /// Of a model, by its name; the percentage when it is known.
+    case download(String, percent: Int?)
+}
+
+/// What turns speech into text.
+public enum DictationEngine: String, CaseIterable, Sendable {
+    case automatic, apple, gigaam
+
+    /// The one to use. GigaAM knows Russian, with English words in it, far better than Apple's recognition;
+    /// `hasGiga`: this build has it.
+    public func resolved(language: String?, hasGiga: Bool) -> DictationEngine {
+        guard hasGiga else { return .apple }
+        guard self == .automatic else { return self }
+        return language?.hasPrefix("ru") == true ? .gigaam : .apple
+    }
 }
 
 /// Where the dictation is and which tab it writes into. Each start is a run of its own,
@@ -218,6 +231,29 @@ public enum DictationText {
             }
         }
         return String(clean)
+    }
+
+    /// What GigaAM writes in place of names it has not heard. Only what is no word or phrase of its own may be here.
+    private static let mishearings: [(NSRegularExpression, String)] = [
+        (#"(?:клод|клауд)\s+(?:код(?:а|у|ом|е)?|кот|code)|cloud\s+code"#, "Claude Code"),
+        (#"get\s+push|(?:гит|гет|get|git)\s+пуш"#, "git push"),
+        (#"(?:гит|гет|get|git)\s+коммит"#, "git commit"),
+        (#"(?:гит|гет|get|git)\s+статус"#, "git status"),
+        (#"(?:гит|гет|get|git)\s+пулл"#, "git pull"),
+        (#"(?:гит|гет|get|git)\s+ребейз"#, "git rebase"),
+        (#"(?:нарсил|норсил|норсел)\p{L}*|narcil|norseel|narsu"#, "Narsil"),
+        (#"ворктри|work\s+tree|work3"#, "worktree")
+    ].compactMap { heard, meant in
+        // Whole words only.
+        let pattern = #"(?<![\p{L}\p{N}_])(?:"# + heard + #")(?![\p{L}\p{N}_])"#
+        return (try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)).map { ($0, meant) }
+    }
+
+    /// With the names of the trade as they are written. For drafts as well, or their end would be typed twice.
+    public static func repaired(_ text: String) -> String {
+        mishearings.reduce(text) { text, pair in
+            pair.0.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: pair.1)
+        }
     }
 
     /// Words of the trade that speech recognition would not expect, with the names of the open folders.

@@ -1,6 +1,5 @@
-import AVFoundation
 import ConsoleCore
-import Speech
+import Foundation
 
 enum DictationProblem: LocalizedError {
     case noAccess, noBundle, noMicrophone, noSound, noLanguage, stopped
@@ -23,7 +22,7 @@ enum DictationProblem: LocalizedError {
     }
 }
 
-/// One dictation from the start to its last word: the microphone and Apple's speech recognition on this Mac.
+/// One dictation from the start to its last word: the microphone and what recognises the speech.
 /// Used once, so that nothing is left of it in the next.
 @MainActor
 final class SpeechListener {
@@ -32,12 +31,10 @@ final class SpeechListener {
     /// How long the microphone may be silent, not even giving noise. Wireless ones need seconds to wake.
     private static let longestSilence = Duration.seconds(6)
 
-    private let words: [String]
     private let onEvent: (DictationEvent) -> Void
     private let onProblem: (String) -> Void
 
-    private var analyzer: SpeechAnalyzer?
-    private var output: AsyncStream<AnalyzerInput>.Continuation?
+    private var recognizer: (any Recognizer)?
     private var sink: AudioSink?
     private var input: AudioInput?
     private var tasks: [Task<Void, Never>] = []
@@ -46,17 +43,17 @@ final class SpeechListener {
     private var isOver = false
     private var problem: (any Error)?
 
-    init(words: [String], onEvent: @escaping (DictationEvent) -> Void, onProblem: @escaping (String) -> Void) {
-        self.words = words
+    init(onEvent: @escaping (DictationEvent) -> Void, onProblem: @escaping (String) -> Void) {
         self.onEvent = onEvent
         self.onProblem = onProblem
     }
 
-    /// `locale` is asked for only here, as macOS takes a moment to tell the languages.
-    func start(in locale: @escaping @MainActor () async -> Locale?) {
+    /// `recognizers` is asked for only here, as macOS takes a moment to tell the languages. The second is for when
+    /// the model of the first cannot be had.
+    func start(with recognizers: @escaping @MainActor () async -> [any Recognizer]) {
         tasks.append(Task {
             do {
-                try await prepare(locale)
+                try await prepare(recognizers)
             } catch {
                 problem = error
                 end()
@@ -69,15 +66,12 @@ final class SpeechListener {
         guard !isFinishing, !isOver else { return }
         isFinishing = true
         input?.stop()
-        output?.finish()
-        // Nothing was heard yet; the analyzer would wait for sound that will not come.
-        guard let analyzer, sink?.hasTaken == true else { return end() }
+        // Nothing was heard yet; the recognition would wait for sound that will not come.
+        guard let recognizer, sink?.hasTaken == true else { return end() }
         onEvent(.finishing)
+        recognizer.finish()
         tasks.append(Task {
-            // The results end after it, and with them the dictation.
-            do { try await analyzer.finalizeAndFinishThroughEndOfInput() } catch { end() }
-        })
-        tasks.append(Task {
+            await recognizer.waitUntilReady()
             try? await Task.sleep(for: Self.patience)
             if !Task.isCancelled { end() }
         })
@@ -88,9 +82,8 @@ final class SpeechListener {
         guard !isOver else { return }
         isOver = true
         input?.stop()
-        output?.finish()
+        recognizer?.cancel()
         tasks.forEach { $0.cancel() }
-        if let analyzer { Task { await analyzer.cancelAndFinishNow() } }
         onEvent(.ended)
         if let problem { onProblem(problem.localizedDescription) }
     }
@@ -98,31 +91,28 @@ final class SpeechListener {
     // MARK: Steps of the start
 
     /// It may be over after any wait: then nothing more is begun.
-    private func prepare(_ findLocale: @MainActor () async -> Locale?) async throws {
+    private func prepare(_ find: @MainActor () async -> [any Recognizer]) async throws {
         onEvent(.preparing(.access))
         try await AudioInput.requestAccess()
         guard !isOver else { return }
         onEvent(.preparing(.start))
-        guard let locale = await findLocale() else { throw DictationProblem.noLanguage }
-        // Pauses confirm what was said, instead of the end alone.
-        let transcriber = DictationTranscriber(
-            locale: locale, contentHints: [], transcriptionOptions: [.punctuation],
-            reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [])
-        try await install(transcriber, for: locale)
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
-            throw DictationProblem.noLanguage
+        let recognizers = await find()
+        guard !isOver, let first = recognizers.first else { return }
+        do {
+            try await listen(with: first)
+        } catch let error as GigaProblem where error.isWithoutModel && !isOver {
+            guard recognizers.count > 1 else { throw error }
+            onProblem("\(error.localizedDescription) This dictation uses Apple.")
+            onEvent(.preparing(.start))
+            try await listen(with: recognizers[1])
         }
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
-        let context = AnalysisContext()
-        context.contextualStrings[.general] = words
-        try await analyzer.setContext(context)
-        let (sound, output) = AsyncStream<AnalyzerInput>.makeStream()
-        try await analyzer.start(inputSequence: sound)
-        guard !isOver else { return await analyzer.cancelAndFinishNow() }
+    }
 
-        self.analyzer = analyzer
-        self.output = output
-        tasks.append(Task { await read(transcriber) })
+    private func listen(with recognizer: any Recognizer) async throws {
+        self.recognizer = recognizer
+        let (format, output) = try await recognizer.prepare(
+            wait: { [weak self] in self?.wait($0) }, tell: { [weak self] in self?.take($0) })
+        guard !isOver else { return }
         let sink = AudioSink(format: format, output: output) { [weak self] in
             Task { @MainActor in self?.heard() }
         }
@@ -132,32 +122,20 @@ final class SpeechListener {
         tasks.append(Task { await watch(sink) })
     }
 
-    /// Downloads the model of the language unless this Mac has it.
-    private func install(_ transcriber: DictationTranscriber, for locale: Locale) async throws {
-        // An app may hold only a few languages; an old one makes room.
-        let held = await AssetInventory.reservedLocales
-        let isHeld = held.contains { $0.identifier == locale.identifier }
-        if !isHeld, held.count >= AssetInventory.maximumReservedLocales, let old = held.first {
-            await AssetInventory.release(reservedLocale: old)
-        }
-        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]),
-              !isOver else { return }
-        onEvent(.preparing(.download(DictationLanguage.name(locale.identifier))))
-        try await request.downloadAndInstall()
-        if !isOver { onEvent(.preparing(.start)) }
+    private func wait(_ wait: DictationWait) {
+        if !isOver { onEvent(.preparing(wait)) }
     }
 
     // MARK: While it runs
 
-    private func read(_ transcriber: DictationTranscriber) async {
-        do {
-            for try await result in transcriber.results {
-                let text = String(result.text.characters)
-                onEvent(result.isFinal ? .text(text) : .draft(text))
-            }
-            if !isFinishing { problem = DictationProblem.stopped }
-        } catch {
-            if problem == nil, !isOver { problem = error }
+    private func take(_ event: RecognizerEvent) {
+        guard !isOver else { return }
+        switch event {
+        case .draft(let text): return onEvent(.draft(text))
+        case .text(let text): return onEvent(.text(text))
+        case .over: if !isFinishing { problem = DictationProblem.stopped }
+        // The loss of the microphone comes first.
+        case .failed(let error): if problem == nil { problem = error }
         }
         end()
     }

@@ -1,5 +1,7 @@
 .build/
 dist/
 .swiftpm/
+Vendor/
+.build-native/
 .DS_Store
 CLAUDE.md

@@ -254,7 +254,7 @@ final class AppModel {
     }
 
     func stopAll() {
-        dictation.cancel()
+        dictation.quit()
         terminals.values.forEach { $0.stop() }
     }
 

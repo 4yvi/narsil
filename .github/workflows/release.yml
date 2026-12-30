@@ -12,10 +12,27 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - name: ONNX Runtime
+        run: scripts/build-native.sh
       - name: Test
         run: swift test
       - name: Package
         run: scripts/package.sh "${GITHUB_REF_NAME#v}"
+      - name: Check the app
+        run: |
+          app=dist/Narsil.app
+          for file in MacOS/Console MacOS/narsil-speech Frameworks/libonnxruntime.1.dylib Resources/gigaam_v4.onnx \
+            Resources/THIRD_PARTY_NOTICES.md Resources/LICENSES/onnxruntime-ThirdPartyNotices.txt; do
+            [[ -s "$app/Contents/$file" ]] || { echo "Missing in the app: $file" >&2; exit 1; }
+          done
+          # It shuts the network, finds its library and then misses the model: code 1. With its input over it would
+          # leave with 0; 77 means that the network is open.
+          code=0
+          "$app/Contents/MacOS/narsil-speech" /missing "$app/Contents/Resources/gigaam_v4.onnx" \
+            < <(sleep 30) >said.txt 2>complaint.txt || code=$?
+          cat said.txt complaint.txt
+          [[ "$code" == 1 && ! -s said.txt ]] && grep -q gigaam-v4 complaint.txt ||
+            { echo "narsil-speech does not work: $code" >&2; exit 1; }
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
