@@ -23,7 +23,7 @@ A native macOS terminal for working with coding agents: Claude Code, Codex and O
 - **Status on every tab**: a spinner while the agent works, "?" when it needs you, a tick when it is done.
 - **Three themes**: Clear is the default; pick another in View > Appearance, or Match System to follow macOS between Light and Dark. Clear keeps the terminal, the sidebar and the tabs black and shows the desktop through the rest of the window; Light does the same in white. Set the agent to follow the terminal (in Claude Code, `/theme` > Auto) so that its own colours switch too.
 - **Keep awake**: the sun in the top right corner keeps the screen on and the Mac awake while an agent works. While it does, the sun shimmers and pixels run round the button. Closing the lid still sleeps the Mac.
-- **Dictation**: the round microphone button at the foot of the sidebar (⇧⌘D) turns speech into text in the current tab, on your Mac. The words are typed straight into the input as you speak, and the end of the phrase is corrected there while the recognition makes up its mind. Return sends what is typed and ends the dictation; so does any other key, a paste, a click in the terminal, or an agent asking for permission. The button stops it and types the last words. While an agent waits for your answer, dictation is off in its tab. Right-click the button to choose the engine and the language. Automatic takes GigaAM v4 by Sber when the dictation language is Russian: it understands English terms inside Russian speech and puts punctuation. Its model, about 253 MB, is downloaded from Hugging Face at the first use. Words said in the last half a second before you press Return may not make it into the input; the button types them. Other languages go to Apple's recognition, one at a time; a missing one is downloaded from Apple, English terms inside another language are often misheard, and punctuation may be missing. Colours flow round the button while Narsil listens, also when you switch to another app; another tab ends it. macOS Dictation stays in the Edit menu.
+- **Dictation**: the round microphone button at the foot of the sidebar (⇧⌘D) turns speech into text in the current tab, on your Mac. The words are typed straight into the input as you speak, and the end of the phrase is corrected there while the recognition makes up its mind. Return sends what is typed and ends the dictation; so does any other key, a paste, a click in the terminal, or an agent asking for permission. The button stops it and types the last words. While an agent waits for your answer, dictation is off in its tab. Right-click the button to choose the engine and the language. Automatic, which names its choice in brackets, takes GigaAM v4 by Sber when the dictation language is Russian: it understands English terms inside Russian speech and puts punctuation. Its model, about 253 MB, is downloaded from Hugging Face at the first use. Words said in the last half a second before you press Return may not make it into the input; the button types them. Other languages go to Apple's recognition, one at a time; a missing one is downloaded from Apple, English terms inside another language are often misheard, and punctuation may be missing. See [how the engine was chosen](#how-the-dictation-engine-was-chosen). Colours flow round the button while Narsil listens, also when you switch to another app; another tab ends it. macOS Dictation stays in the Edit menu.
 - **Notifications** and a Dock badge when a tab that needs you is not in front.
 - **Links to tabs**: another program on your Mac can open the tab that a process runs in, see [docs/architecture.md](docs/architecture.md#opening-a-tab-from-another-program).
 - **Plan limits** at the foot of the sidebar: session, week and per-model, with the time they reset. A bar turns red at 90%.
@@ -59,6 +59,25 @@ Clear, the picture above, is the default. Light also shows the desktop through t
 | ![Terminal](docs/screenshots/terminal.png) |
 
 Screenshots use invented data: `Narsil.app/Contents/MacOS/Console --demo`.
+
+## How the dictation engine was chosen
+
+Dictation in Narsil is mostly for giving tasks to agents, and in Russian such a task is full of English: commit, pull request, endpoint, Claude Code. So in December 2026 six engines were compared on exactly that, all of them running on the Mac itself.
+
+| Engine | Terms understood, of 136 | English insertions, of 30 | Word errors in plain Russian |
+| --- | --- | --- | --- |
+| **GigaAM v4** (Sber), whole phrase | **125** | **22** | 0% |
+| TinyASR (Telegram) | 106 | 17 | 3.9% |
+| Nemotron 3.5 (NVIDIA), streaming | 94 | 7 | 5.9% |
+| T-one (T-Bank), streaming | 71 | 1 | 1.0% |
+| Apple | 67 | 10 | 1.0% |
+
+The sixth, Whisper turbo, took about 5 seconds a phrase on a busy Mac and was dropped before a full run.
+
+- **What was measured.** 64 phrases on an M1 Pro: tasks with developers' terms, plain Russian, and Russian with English insertions. A term counts as understood when it is recognisable, in Latin or Cyrillic letters.
+- **Why not streaming.** On a quarter of the phrases GigaAM understood 32 terms of 36 as a stream and 35 when it heard the phrase whole. It reads 6 seconds of speech in about 0.1 s, so Narsil reads the whole phrase again about every 0.4 s: the words still appear as you speak, and get corrected.
+- **Why Apple stays.** It covers many languages and needs no model of ours, so Automatic keeps it for everything but Russian. English on its own was not compared.
+- **How far to trust it.** The phrases were spoken by a speech synthesiser, not by people, and only 8 of them were plain Russian, so 0% and 1% there are the same. On recordings of real speech, which had no reference text to count against, Apple left out whole pieces of phrases and GigaAM did not. In the finished app's own recogniser the result was 123 of 136. Once in 64 phrases it lost the beginning of an unclear phrase with pauses.
 
 ## Install
 

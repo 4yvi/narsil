@@ -78,6 +78,9 @@ final class Dictation {
     /// The one the next dictation begins with.
     var engineInUse: DictationEngine { engine.resolved(language: language, hasGiga: hasEngines) }
 
+    /// What Automatic stands for with the language of now, chosen or not.
+    var automaticEngine: DictationEngine { DictationEngine.automatic.resolved(language: language, hasGiga: hasEngines) }
+
     /// The words said so far are written first.
     private func startAnew() {
         guard state.isOn, let tab = state.tab else { return }

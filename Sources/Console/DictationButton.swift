@@ -61,7 +61,9 @@ private struct DictationMenu: View {
     var body: some View {
         if dictation.hasEngines {
             Picker("Speech Recognition", selection: $dictation.engine) {
-                ForEach(DictationEngine.allCases, id: \.self) { Text($0.name).tag($0) }
+                ForEach(DictationEngine.allCases, id: \.self) { engine in
+                    Text(engine == .automatic ? "\(engine.name) (\(dictation.automaticEngine.name))" : engine.name).tag(engine)
+                }
             }
             .pickerStyle(.inline)
         }

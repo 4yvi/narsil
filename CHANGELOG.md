@@ -8,7 +8,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added
 - A second engine for dictation, GigaAM v4 by Sber. It knows Russian with English terms in it far better than Apple's recognition, and puts punctuation. It runs on the Mac, without the network. The model, about 253 MB, is downloaded from Hugging Face at the first dictation with it.
-- The context menu of the microphone button chooses the engine: Automatic (GigaAM when the dictation language is Russian, Apple otherwise), Apple or GigaAM.
+- The context menu of the microphone button chooses the engine: Automatic (GigaAM when the dictation language is Russian, Apple otherwise), Apple or GigaAM. Automatic names the engine it takes in brackets.
 
 ## [0.7.1] - 2026-12-29
 
