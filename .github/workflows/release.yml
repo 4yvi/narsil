@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: ONNX Runtime
+      - name: ONNX Runtime and audio.cpp
         run: scripts/build-native.sh
       - name: Test
         run: swift test
@@ -22,7 +22,8 @@ jobs:
         run: |
           app=dist/Narsil.app
           for file in MacOS/Console MacOS/narsil-speech Frameworks/libonnxruntime.1.dylib Resources/gigaam_v4.onnx \
-            Resources/THIRD_PARTY_NOTICES.md Resources/LICENSES/onnxruntime-ThirdPartyNotices.txt; do
+            MacOS/narsil-voice Frameworks/libaudiocpp.0.dylib Resources/THIRD_PARTY_NOTICES.md \
+            Resources/LICENSES/onnxruntime-ThirdPartyNotices.txt Resources/LICENSES/audio.cpp-ThirdPartyNotices.txt; do
             [[ -s "$app/Contents/$file" ]] || { echo "Missing in the app: $file" >&2; exit 1; }
           done
           # It shuts the network, finds its library and then misses the model: code 1. With its input over it would
@@ -33,6 +34,12 @@ jobs:
           cat said.txt complaint.txt
           [[ "$code" == 1 && ! -s said.txt ]] && grep -q gigaam-v4 complaint.txt ||
             { echo "narsil-speech does not work: $code" >&2; exit 1; }
+          # The same: only the library itself can say that the model is not there.
+          code=0
+          "$app/Contents/MacOS/narsil-voice" /missing voice_1 1 </dev/null >said.txt 2>complaint.txt || code=$?
+          cat said.txt complaint.txt
+          [[ "$code" == 1 && ! -s said.txt ]] && grep -q "does not exist: /missing" complaint.txt ||
+            { echo "narsil-voice does not work: $code" >&2; exit 1; }
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

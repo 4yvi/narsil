@@ -26,14 +26,14 @@ enum AboutWindow {
 
     static var isKey: Bool { panel?.isKeyWindow == true }
 
-    static func close() { panel?.performClose(nil) }
+    static func close() { panel?.close() }
 
     private static func makePanel() -> NSPanel {
         let info = AboutInfo()
         let content = NSHostingView(rootView: AboutView(info: info))
         // The scene goes under the transparent title bar.
         content.safeAreaRegions = []
-        let panel = AboutPanel(contentRect: NSRect(origin: .zero, size: content.fittingSize),
+        let panel = MainPanel(contentRect: NSRect(origin: .zero, size: content.fittingSize),
                                styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: true)
         panel.title = "About \(info.name)"
         panel.titleVisibility = .hidden
@@ -49,11 +49,6 @@ enum AboutWindow {
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         return panel
     }
-}
-
-/// Takes the place of the main window too: Edit > Paste looks for a target there as well, and would find the terminal.
-private final class AboutPanel: NSPanel {
-    override var canBecomeMain: Bool { true }
 }
 
 private struct AboutView: View {

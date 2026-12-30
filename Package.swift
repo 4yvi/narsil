@@ -2,19 +2,23 @@
 import Foundation
 import PackageDescription
 
-// scripts/build-native.sh puts ONNX Runtime there. Without it everything else still builds and the app dictates with
-// Apple's recognition only.
-let library = "Vendor/onnxruntime.xcframework"
+// scripts/build-native.sh puts the libraries of the helpers there. Without them everything else still builds: the app
+// dictates with Apple's recognition only and reads with the voices of macOS only.
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
-// GigaAM, in a process of its own.
-let helper: [Target] = FileManager.default.fileExists(atPath: root + "/" + library) ? [
-    .binaryTarget(name: "onnxruntime", path: library),
-    // Only the headers are used: the program loads the library itself, after it has shut the network.
-    .executableTarget(
-        name: "narsil-speech", dependencies: ["SpeechCore", "onnxruntime"], path: "Sources/NarsilSpeech",
-        linkerSettings: [.unsafeFlags(["-Xlinker", "-dead_strip_dylibs"])]
-    )
-] : []
+
+/// A program of its own for the work of a library, or nothing without the library. Only its headers are used: the program
+/// loads the library itself, after it has shut the network.
+func helper(_ name: String, path: String, library: String) -> [Target] {
+    let file = "Vendor/\(library).xcframework"
+    guard FileManager.default.fileExists(atPath: root + "/" + file) else { return [] }
+    return [
+        .binaryTarget(name: library, path: file),
+        .executableTarget(
+            name: name, dependencies: ["SpeechCore", .byName(name: library)], path: path,
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-dead_strip_dylibs"])]
+        )
+    ]
+}
 
 let package = Package(
     name: "Console",
@@ -25,7 +29,7 @@ let package = Package(
     targets: [
         // Projects, sessions and Claude Code statuses. No UI, unit-tested.
         .target(name: "ConsoleCore"),
-        // What the app and its speech helper share: phrases, their pipe, the files of the model. Unit-tested.
+        // What the app and its helpers share: phrases, their pipe, the files of the models, the shut network. Unit-tested.
         .target(name: "SpeechCore"),
         .executableTarget(name: "Console", dependencies: [
             "ConsoleCore",
@@ -34,5 +38,8 @@ let package = Package(
         ]),
         .testTarget(name: "ConsoleCoreTests", dependencies: ["ConsoleCore"]),
         .testTarget(name: "SpeechCoreTests", dependencies: ["SpeechCore"])
-    ] + helper
+    ]
+    // GigaAM and GigaEdge.
+    + helper("narsil-speech", path: "Sources/NarsilSpeech", library: "onnxruntime")
+    + helper("narsil-voice", path: "Sources/NarsilVoice", library: "audiocpp")
 )

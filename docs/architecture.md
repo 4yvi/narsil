@@ -4,8 +4,9 @@ Targets:
 
 - `ConsoleCore`: no UI, tested. `Workspace` (folders and tabs, saved as JSON), `Agent` and `HookEvent` (what an agent reports and how to resume it), `Usage` (plan limits), `History` (past conversations) and `Transcript` (their text for the terminal).
 - `Console`: SwiftUI. `AppModel` holds the state; `TerminalView.swift` keeps the process of a tab alive as long as the tab (SwiftTerm). `Theme.swift` holds the colours of both themes, `Glass.swift` what lies under the panels.
-- `SpeechCore`: no UI, tested. What the app and the speech helper share: how speech is cut into phrases (`LivePhrase`), their pipe (`SpeechWire`), the files of the model (`ModelCatalog`).
+- `SpeechCore`: no UI, tested. What the app and the two helpers share: how speech is cut into phrases (`LivePhrase`), their pipe (`SpeechWire`), the files of the models (`ModelCatalog`), and how a helper shuts the network for itself (`Surroundings`).
 - `narsil-speech` (`Sources/NarsilSpeech`): the helper that runs GigaAM on ONNX Runtime. Built only when `scripts/build-native.sh` has put the library into `Vendor`; without it dictation uses Apple only.
+- `narsil-voice` (`Sources/NarsilVoice`): the helper that reads aloud with GigaEdge on audio.cpp. Built on the same condition; without it only macOS reads.
 
 ## How a tab learns what its agent does
 
@@ -36,9 +37,23 @@ Another program sends `narsil://tab?pid=N`, where N is the process of an agent. 
 - `SpokenText` (ConsoleCore, tested): what is said of a message.
 - `MessageFinder`: an actor that reads the end of the conversation, at most every 1.5 seconds and only when it has changed (for OpenCode its `-wal` file too), and compares it with the screen.
 - `MessageButton`: one in each terminal, with two buttons: to read the message under the mouse, and to stop the one being read. Where they would overlap only the second is shown. A click looks at the screen anew, as it may have moved since. It looks at the mouse and the screen 5 times a second, only while the mouse is over the terminal or its message is being read. Its tracking area has no `.mouseMoved`: with it macOS 26 may send clicks nobody made.
-- `Speaker`: one for the app, `AVSpeechSynthesizer`, a paragraph at a time. Dictation and reading stop each other, so that the microphone does not hear the voice.
+- `Speaker`: one for the app. It reads with `AVSpeechSynthesizer`, a paragraph at a time, or with GigaEdge, see below. `ReadingVoice` (ConsoleCore, tested) chooses: GigaEdge only for Russian and only once its model is there. Dictation and reading stop each other, so that the microphone does not hear the voice. The sample of the settings belongs to no tab, so another tab does not stop it.
+
+### GigaEdge
+
+- `narsil-voice MODEL VOICE SPEED` is one reading. Paragraphs come in on the standard input, one on a line, and the sound goes out on the standard output: bare Float32, 24 kHz, mono. The end of the process is the end of the sound, and what went wrong is the last line of the standard error. To stop, the app kills it. No memory is held between readings: loading takes about 0.3 s.
+- It shuts the network like the other helper, and only then loads the library. When the app is gone, the next piece of sound ends it with `SIGPIPE`.
+- A paragraph is given to the library whole: it makes the pauses between sentences itself, and the helper only those between paragraphs. A paragraph with nothing to say in it is passed over.
+- `VoiceProcess` has the pipes, `VoicePlayer` the `AVAudioEngine`. The sound comes several times faster than it is heard, so the reading is over with the last buffer played, not with the process. After a change of the output device a new engine goes on with what has not been heard.
+- If there is no sound (no start in 20 seconds, a broken model), macOS reads the message, the choice stays, and the settings say why. If it breaks off later, the reading stops with a message.
+- `ModelStore` is the one place that downloads the model, with its state for the menu and the settings. Choosing a voice starts it; cancelling or deleting the model goes back to macOS. `ModelCatalog.reading` is apart from `ModelCatalog.dictation`, so that neither brings the files of the other.
+- `ReadingSpeed` has the numbers for each engine: neither `AVSpeechUtterance.rate` nor the `speed` of GigaEdge is a true factor, so they were found by measuring the length of speech.
 
 A message that is not in the file yet has no button. In OpenCode, a conversation chosen from its list is known only after the next prompt.
+
+## Settings
+
+`SettingsWindow` is a panel, as About is, and not a `Settings` scene: the main window is found as the only titled window that is no panel. Both close with it, or the app would not end. ⌘W closes the one in front; the commands for tabs and dictation bring the main window forward first. `SettingsView` changes the same properties of `AppModel`, `Dictation` and `Speaker` as the menus do.
 
 ## Dictation
 

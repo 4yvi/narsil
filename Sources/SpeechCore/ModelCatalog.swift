@@ -9,8 +9,8 @@ public struct ModelSpec: Equatable, Sendable {
     public let sha256: String
 }
 
-/// GigaAM v4 with punctuation, in low precision. The addresses name one version each: a newer file under the same name
-/// would not match its sum.
+/// GigaAM v4 with punctuation, in low precision, and the voices of GigaEdge. The addresses name one version each: a newer
+/// file under the same name would not match its sum.
 public enum ModelCatalog {
     public static let encoder = part(
         "v4_rnnt_encoder.int8.onnx", as: "gigaam-v4-encoder.int8.onnx",
@@ -30,15 +30,21 @@ public enum ModelCatalog {
         url: URL(string: "https://huggingface.co/istupakov/silero-vad-onnx/resolve/4eb445749f1adca3812a6a971e870c7d344d733d/silero_vad.onnx")!,
         bytes: 2_204_103, sha256: "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31")
 
-    /// All of them are needed.
-    public static let all = [encoder, decoder, joint, vocabulary, detector]
+    /// All of them are needed to dictate.
+    public static let dictation = [encoder, decoder, joint, vocabulary, detector]
+
+    /// Both voices of GigaEdge.
+    public static let reading = [ModelSpec(
+        fileName: "gigaedge-tts-f32.gguf",
+        url: URL(string: "https://huggingface.co/amx-community/GigaEdge-TTS-GGUF/resolve/9634bebc71f9471d163896734f2fe722ddd57bb3/gigaedge-tts-f32.gguf")!,
+        bytes: 306_263_584, sha256: "ff250ee4c1ab6f22404e5d7ad2edf949c991bb1819bca7f1adef4bdf7e911ab1")]
 
     private static func part(_ name: String, as fileName: String, _ bytes: Int64, _ sha256: String) -> ModelSpec {
         let folder = "https://huggingface.co/istupakov/gigaam-v4-onnx/resolve/8dc5855a691fb7f77081a46bf74c33980647c137/"
         return ModelSpec(fileName: fileName, url: URL(string: folder + name)!, bytes: bytes, sha256: sha256)
     }
 
-    /// The author keeps the files at the first address and hands them out from the others.
+    /// The authors keep the files at the first address, which hands them out from the others.
     public static func mayLoad(from url: URL?) -> Bool {
         guard let url, url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
         return ["huggingface.co", "hf.co"].contains { host == $0 || host.hasSuffix("." + $0) }

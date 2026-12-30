@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import SpeechCore
 
-/// Brings the model of GigaAM from its author when it is needed for the first time.
+/// Brings the models of GigaAM and GigaEdge from their authors when they are needed for the first time.
 enum ModelDownloader {
     enum Problem: LocalizedError {
         case damaged, wrongPlace, http(Int)
@@ -19,11 +19,11 @@ enum ModelDownloader {
     /// The same for test runs with `CONSOLE_HOME`: nothing of the user's is in it.
     static let folder = URL.applicationSupportDirectory.appending(path: "Narsil/Models")
 
-    /// Brings the files that are missing. `progress` goes from 0 to 100 over all of them, on any thread.
-    static func bringMissing(progress: @escaping @Sendable (Int) -> Void) async throws {
-        let all = ModelCatalog.all.reduce(0) { $0 + $1.bytes }
+    /// Brings those of the files that are missing. `progress` goes from 0 to 100 over all of them, on any thread.
+    static func bringMissing(_ files: [ModelSpec], progress: @escaping @Sendable (Int) -> Void) async throws {
+        let all = files.reduce(0) { $0 + $1.bytes }
         var done: Int64 = 0
-        for spec in ModelCatalog.all {
+        for spec in files {
             if !isThere(spec) {
                 try await download(spec) { [done] in progress(Int(min(all, done + $0) * 100 / all)) }
             }
@@ -31,10 +31,16 @@ enum ModelDownloader {
         }
     }
 
-    static var isComplete: Bool { ModelCatalog.all.allSatisfy(isThere) }
+    static func isComplete(_ files: [ModelSpec]) -> Bool { files.allSatisfy(isThere) }
+
+    static func remove(_ files: [ModelSpec]) {
+        files.forEach { try? FileManager.default.removeItem(at: file(of: $0)) }
+    }
+
+    static func file(of spec: ModelSpec) -> URL { folder.appending(path: spec.fileName) }
 
     /// The sum was compared before the file got its name.
-    private static func isThere(_ spec: ModelSpec) -> Bool { size(of: folder.appending(path: spec.fileName)) == spec.bytes }
+    private static func isThere(_ spec: ModelSpec) -> Bool { size(of: file(of: spec)) == spec.bytes }
 
     private static func size(of file: URL) -> Int64? {
         (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value
@@ -58,7 +64,7 @@ enum ModelDownloader {
     }
 
     private static func download(_ spec: ModelSpec, progress: @escaping @Sendable (Int64) -> Void) async throws {
-        let files = FileManager.default, target = folder.appending(path: spec.fileName)
+        let files = FileManager.default, target = file(of: spec)
         // Nothing of it is kept: no cookies and no copy in a cache.
         let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }

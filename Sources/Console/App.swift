@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openLink(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass),
                                                      andEventID: AEEventID(kAEGetURL))
+        NotificationCenter.default.addObserver(self, selector: #selector(windowWillClose), name: NSWindow.willCloseNotification,
+                                               object: nil)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         // Notifications need a bundle; `swift run` has none.
@@ -40,15 +42,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUser
               let url = URL(string: text), let pid = TabLink.pid(from: url) else { return }
         // There are no tabs to choose from before the window has appeared.
         model?.select(tabOf: pid)
-        showMainWindow()
+        Self.showMainWindow()
     }
 
-    /// Also out of the Dock. The About window is a panel, and so are the system's own.
-    private func showMainWindow() {
-        let window = NSApp.windows.first { !($0 is NSPanel) && $0.styleMask.contains(.titled) }
+    /// The windows of About and of the settings are panels, and so are the system's own.
+    static var mainWindow: NSWindow? { NSApp.windows.first(where: isMain) }
+
+    private static func isMain(_ window: NSWindow) -> Bool { !(window is NSPanel) && window.styleMask.contains(.titled) }
+
+    /// Also out of the Dock.
+    static func showMainWindow() {
+        let window = mainWindow
         if let window, window.isMiniaturized { window.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// The panels go with it: the app ends with its last window.
+    @objc private func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, Self.isMain(window) else { return }
+        SettingsWindow.close()
+        AboutWindow.close()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { model?.readPast() }
@@ -80,14 +94,20 @@ struct ConsoleApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button("About \(AboutInfo().name)") { AboutWindow.show() }
             }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { SettingsWindow.show(model) }.keyboardShortcut(",")
+            }
+            // What is done to the tabs is shown, also when another window was in front.
             CommandGroup(replacing: .newItem) {
-                Button("New Claude Code") { model.add(.claude) }.keyboardShortcut("n")
-                Button("New Terminal") { model.add(.shell) }.keyboardShortcut("t")
-                Button("Add Folder…") { model.chooseFolder() }.keyboardShortcut("o")
+                Button("New Claude Code") { inMainWindow { model.add(.claude) } }.keyboardShortcut("n")
+                Button("New Terminal") { inMainWindow { model.add(.shell) } }.keyboardShortcut("t")
+                Button("Add Folder…") { inMainWindow { model.chooseFolder() } }.keyboardShortcut("o")
                 Divider()
                 Button("Close Tab") {
                     if AboutWindow.isKey {
                         AboutWindow.close()
+                    } else if SettingsWindow.isKey {
+                        SettingsWindow.close()
                     } else if model.preview != nil {
                         model.closePreview()
                     } else if let id = model.workspace.selectedSession {
@@ -112,13 +132,19 @@ struct ConsoleApp: App {
     }
 }
 
+@MainActor
+private func inMainWindow(_ action: () -> Void) {
+    AppDelegate.showMainWindow()
+    action()
+}
+
 /// The open tabs under their names, the current one ticked; ⌘1–9 reach the first nine.
 struct TabsMenu: View {
     let model: AppModel
 
     var body: some View {
         let sessions = model.workspace.orderedSessions
-        Button(model.dictation.state.isOn ? "Stop Dictation" : "Dictate into Tab") { model.toggleDictation() }
+        Button(model.dictation.state.isOn ? "Stop Dictation" : "Dictate into Tab") { inMainWindow { model.toggleDictation() } }
             .keyboardShortcut("d", modifiers: [.command, .shift])
             .disabled(model.dictation.state.phase == .off && model.dictationTarget == nil)
         Divider()
@@ -127,7 +153,7 @@ struct TabsMenu: View {
         }
         ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
             Toggle(title(of: session), isOn: Binding(get: { model.workspace.selectedSession == session.id },
-                                                     set: { _ in model.select(session: session.id) }))
+                                                     set: { _ in inMainWindow { model.select(session: session.id) } }))
                 .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character("\(index + 1)"))) : nil)
         }
     }
@@ -151,7 +177,7 @@ struct MainView: View {
         } else {
             RootView().task {
                 guard model.demo != nil else { return }
-                NSApp.windows.first { $0.isVisible }?.setContentSize(NSSize(width: 1440, height: 940))
+                AppDelegate.mainWindow?.setContentSize(NSSize(width: 1440, height: 940))
             }
         }
     }
@@ -182,21 +208,12 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(backdrop(look).ignoresSafeArea())
+        .background(Backdrop(look: look).ignoresSafeArea())
         .alert("Something went wrong", isPresented: Binding(get: { model.failure != nil },
                                                           set: { if !$0 { model.failure = nil } })) {
             Button("OK") {}
         } message: {
             Text(model.failure ?? "")
-        }
-    }
-
-    /// Glass in the light and the clear theme, a solid gradient in the dark one.
-    @ViewBuilder private func backdrop(_ look: Look) -> some View {
-        if look == .dark {
-            Theme.windowGradient
-        } else {
-            WindowBackdrop(isDark: look == .clear).padding(-40)
         }
     }
 }

@@ -4,8 +4,16 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-30
+
 ### Added
 - A small microphone beside the agent's message under the mouse reads it aloud with a macOS voice; while it reads, the microphone is crossed out and stops it. Works with Claude Code, Codex and OpenCode; not tried live with Codex.
+- Two more voices for reading Russian, GigaEdge by Sber, female and male. They run on the Mac, without the network. Choosing one downloads its model, about 306 MB, from Hugging Face; until then, and for other languages, macOS reads.
+- The speed of reading, from 0.75× to 2×, for all voices.
+- A Settings window (⌘,) with everything there is to set: the theme, keeping the Mac awake, the engine and the language of dictation, the voice and the speed of reading, and the downloaded model. The voice, the speed and the way to this window are in the context menu of the microphone button too.
+
+### Changed
+- ⌘T, ⌘N, ⌘O, ⌘1–9 and ⇧⌘D bring the main window forward when About or Settings is in front of it. Closing the main window closes them too.
 
 ## [0.8.0] - 2026-12-30
 

@@ -2,8 +2,8 @@ import ConsoleCore
 import SwiftUI
 
 /// Starts and stops dictation into the current tab. Colours flow round it while Narsil listens;
-/// a spinner stands for the moments before and after, an arrow or a filling circle for a download. The engines and
-/// the languages are in its context menu.
+/// a spinner stands for the moments before and after, an arrow or a filling circle for a download. The engines, the
+/// languages and the voices are in its context menu.
 struct DictationButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,7 +34,7 @@ struct DictationButton: View {
         }
         .hoverHighlight(cornerRadius: PanelButtonStyle.roundSize / 2)
         .help(help)
-        .contextMenu { DictationMenu(dictation: model.dictation) }
+        .contextMenu { MicrophoneMenu(dictation: model.dictation, speaker: model.speaker) { SettingsWindow.show(model) } }
         .accessibilityLabel("Dictation")
         .accessibilityValue(state.phase.title)
         .accessibilityAddTraits(state.isOn ? .isSelected : [])
@@ -48,15 +48,17 @@ struct DictationButton: View {
         if model.isDictationHeldByQuestion { return "The agent is waiting for your answer. Dictate after you give it." }
         guard model.dictationTarget != nil else { return "Open a tab to dictate into" }
         let language = model.dictation.language.map { " in \(DictationLanguage.name($0))" } ?? ""
-        guard model.dictation.hasEngines else { return "Dictate\(language) (⇧⌘D). Right-click to change the language." }
+        guard model.dictation.hasEngines else { return "Dictate\(language) (⇧⌘D). Right-click to change the language or the voice." }
         let engine = model.dictation.engineInUse
         // GigaAM does not follow the language of Apple's recognition.
-        return "Dictate\(engine == .gigaam ? "" : language) with \(engine.name) (⇧⌘D). Right-click to change the language or the engine."
+        return "Dictate\(engine == .gigaam ? "" : language) with \(engine.name) (⇧⌘D). Right-click to change the language, the engine or the voice."
     }
 }
 
-private struct DictationMenu: View {
+private struct MicrophoneMenu: View {
     @Bindable var dictation: Dictation
+    @Bindable var speaker: Speaker
+    let openSettings: () -> Void
 
     var body: some View {
         if dictation.hasEngines {
@@ -77,10 +79,26 @@ private struct DictationMenu: View {
             }
             .pickerStyle(.menu)
         }
+        Section("Reading Aloud") {
+            if speaker.hasVoices {
+                Picker("Voice", selection: $speaker.voice) { ReadingVoices() }.pickerStyle(.menu)
+                switch speaker.model.state {
+                case .downloading(let percent): Text("Downloading GigaEdge, \(percent)%")
+                case .failed: Button("Download GigaEdge Again") { speaker.model.download() }
+                case .missing, .ready: EmptyView()
+                }
+            }
+            Picker("Speed", selection: $speaker.speed) {
+                ForEach(ReadingSpeed.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.menu)
+        }
+        Divider()
+        Button("Settings…", action: openSettings)
     }
 }
 
-private extension DictationEngine {
+extension DictationEngine {
     var name: String {
         switch self {
         case .automatic: "Automatic"

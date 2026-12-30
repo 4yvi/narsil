@@ -1,6 +1,19 @@
 import AppKit
 import SwiftUI
 
+/// Glass in the light and the clear theme, a solid gradient in the dark one.
+struct Backdrop: View {
+    let look: Look
+
+    var body: some View {
+        if look == .dark {
+            Theme.windowGradient
+        } else {
+            WindowBackdrop(isDark: look == .clear).padding(-40)
+        }
+    }
+}
+
 /// What lies under the panels of the light and the clear theme: Liquid Glass that shows the desktop through,
 /// misted white or smoked dark.
 struct WindowBackdrop: NSViewRepresentable {

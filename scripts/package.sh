@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="$ROOT/dist/Narsil.app"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
-VERSION="0.8.0"
+VERSION="0.9.0"
 if [[ -n "${1:-}" && "${1:-}" != "--install" ]]; then VERSION="$1"; fi
 
 cd "$ROOT"
@@ -23,27 +23,36 @@ cp "$BIN_DIR/Console" "$APP_DIR/Contents/MacOS/Console"
 strip -S "$APP_DIR/Contents/MacOS/Console"
 find "$BIN_DIR" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$APP_DIR/Contents/Resources/" \;
 
-# Dictates with GigaAM, with ONNX Runtime beside it.
-speech="$APP_DIR/Contents/MacOS/narsil-speech"
-runtime="$APP_DIR/Contents/Frameworks/libonnxruntime.1.dylib"
-if [[ -d Vendor/onnxruntime.xcframework ]]; then
+# The programs that dictate with GigaAM and read with GigaEdge, each with its library beside it.   helper NAME LIBRARY DYLIB
+helpers=()
+helper() {
+    local name="$1" from="Vendor/$2.xcframework/macos-arm64/$3"
+    local program="$APP_DIR/Contents/MacOS/$name" library="$APP_DIR/Contents/Frameworks/$3"
+    if [[ ! -f "$from" ]]; then
+        echo "No Vendor/$2.xcframework, see scripts/build-native.sh: this app goes without $name." >&2
+        return
+    fi
     mkdir -p "$APP_DIR/Contents/Frameworks"
-    cp Vendor/onnxruntime.xcframework/macos-arm64/libonnxruntime.1.dylib "$runtime"
-    cp Resources/gigaam_v4.onnx "$APP_DIR/Contents/Resources/"
-    cp "$BIN_DIR/narsil-speech" "$speech"
-    strip -S "$speech"
+    cp "$from" "$library"
+    cp "$BIN_DIR/$name" "$program"
+    strip -S "$program"
     # Only the folder in the app: the others are those of the machine that built it.
-    otool -l "$speech" | awk '$1 == "cmd" { isPath = $2 == "LC_RPATH" } isPath && $1 == "path" { sub(/^ *path /, ""); sub(/ \(offset [0-9]+\)$/, ""); print }' |
-        while IFS= read -r path; do install_name_tool -delete_rpath "$path" "$speech" 2>/dev/null; done
-    install_name_tool -add_rpath @executable_path/../Frameworks "$speech" 2>/dev/null
-    # The first line is the name of the file itself.
-    if otool -l "$speech" | tail -n +2 | grep -F /Users/ >&2; then
-        echo "narsil-speech still names folders of this machine." >&2
+    otool -l "$program" | awk '$1 == "cmd" { isPath = $2 == "LC_RPATH" } isPath && $1 == "path" { sub(/^ *path /, ""); sub(/ \(offset [0-9]+\)$/, ""); print }' |
+        while IFS= read -r path; do install_name_tool -delete_rpath "$path" "$program" 2>/dev/null; done
+    install_name_tool -add_rpath @executable_path/../Frameworks "$program" 2>/dev/null
+    helpers+=("$name")
+}
+helper narsil-speech onnxruntime libonnxruntime.1.dylib
+helper narsil-voice audiocpp libaudiocpp.0.dylib
+if [[ -f "$APP_DIR/Contents/MacOS/narsil-speech" ]]; then cp Resources/gigaam_v4.onnx "$APP_DIR/Contents/Resources/"; fi
+# ONNX Runtime comes built by others and is left out of this.
+for file in "$APP_DIR"/Contents/MacOS/narsil-* "$APP_DIR"/Contents/Frameworks/libaudiocpp*; do
+    [[ -f "$file" ]] || continue
+    if strings -a "$file" | grep -F /Users/ >&2; then
+        echo "$(basename "$file") still names folders of this machine." >&2
         exit 1
     fi
-else
-    echo "No Vendor/onnxruntime.xcframework, see scripts/build-native.sh: this app will dictate with Apple only." >&2
-fi
+done
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -64,11 +73,13 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# From the inside out: the signature of the app covers those of its library and helper.
-if [[ -f "$speech" ]]; then
-    codesign --force --sign "$SIGN_IDENTITY" "$runtime"
-    codesign --force --identifier io.github.4yvi.Narsil.narsil-speech --sign "$SIGN_IDENTITY" "$speech"
-fi
+# From the inside out: the signature of the app covers those of its libraries and helpers.
+for library in "$APP_DIR"/Contents/Frameworks/*.dylib; do
+    if [[ -f "$library" ]]; then codesign --force --sign "$SIGN_IDENTITY" "$library"; fi
+done
+for name in ${helpers[@]+"${helpers[@]}"}; do
+    codesign --force --identifier "io.github.4yvi.Narsil.$name" --sign "$SIGN_IDENTITY" "$APP_DIR/Contents/MacOS/$name"
+done
 codesign --force --sign "$SIGN_IDENTITY" "$APP_DIR"
 codesign --verify --strict --deep "$APP_DIR"
 if [[ "${1:-}" == "--install" ]]; then

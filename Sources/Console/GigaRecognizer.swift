@@ -45,7 +45,7 @@ final class GigaRecognizer: Recognizer {
 
     func prepare(wait: @escaping @MainActor (DictationWait) -> Void,
                  tell: @escaping @MainActor (RecognizerEvent) -> Void) async throws -> (AVAudioFormat, Sink) {
-        if !ModelDownloader.isComplete { try await download(wait) }
+        if !ModelDownloader.isComplete(ModelCatalog.dictation) { try await download(wait) }
         guard !isOver else { throw CancellationError() }
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(LivePhrase.sampleRate),
                                          channels: 1, interleaved: false) else { throw DictationProblem.stopped }
@@ -74,7 +74,7 @@ final class GigaRecognizer: Recognizer {
         wait(.download("GigaAM", percent: 0))
         defer { percent = 100 }
         do {
-            try await ModelDownloader.bringMissing { percent in
+            try await ModelDownloader.bringMissing(ModelCatalog.dictation) { percent in
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard percent > self.percent, !self.isOver else { return }

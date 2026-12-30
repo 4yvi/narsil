@@ -1,15 +1,15 @@
 import Darwin
 import Foundation
 
-/// How this process stands to the others.
-enum Surroundings {
+/// How a helper of the app stands to the other processes.
+public enum Surroundings {
     /// Speech stays on this Mac, whatever is in the libraries. Returns only when no connection can be made: before that this
     /// program begins anew inside of a sandbox, as the same process with the same pipes.
     ///
     /// The sandbox of `sandbox_init` has only profiles with a name, and macOS 27 ends whoever asks for one of those.
-    static func shutTheNetwork() {
+    public static func shutTheNetwork() {
         if isNetworkShut { return }
-        let mark = "NARSIL_SPEECH_IS_SHUT", tool = "/usr/bin/sandbox-exec"
+        let mark = "NARSIL_NETWORK_IS_SHUT", tool = "/usr/bin/sandbox-exec"
         guard getenv(mark) == nil else { leave(Exit.openNetwork, "the network is still open inside of the sandbox") }
         guard let program = Bundle.main.executablePath else { leave(Exit.openNetwork, "the network cannot be shut: no path to this program") }
         setenv(mark, "1", 1)
@@ -32,20 +32,20 @@ enum Surroundings {
         }
     }
 
-    /// The pipe the lines go to. Whatever a library prints after this goes to the standard error, not between them.
-    static func takeOutput() -> FileHandle {
+    /// The pipe the results go to. Whatever a library prints after this goes to the standard error, not between them.
+    public static func takeOutput() -> FileHandle {
         let channel = dup(STDOUT_FILENO)
         dup2(STDERR_FILENO, STDOUT_FILENO)
         return FileHandle(fileDescriptor: channel)
     }
 
-    enum Exit {
-        static let failed: Int32 = 1, usage: Int32 = 64, openNetwork: Int32 = 77
+    public enum Exit {
+        public static let failed: Int32 = 1, usage: Int32 = 64, openNetwork: Int32 = 77
     }
 
     /// The last line on the standard error is what the owner reads.
-    static func leave(_ code: Int32, _ why: String) -> Never {
-        FileHandle.standardError.write(Data("narsil-speech: \(why)\n".utf8))
+    public static func leave(_ code: Int32, _ why: String) -> Never {
+        FileHandle.standardError.write(Data("\(ProcessInfo.processInfo.processName): \(why)\n".utf8))
         exit(code)
     }
 }

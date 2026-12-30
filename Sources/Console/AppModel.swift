@@ -55,7 +55,7 @@ final class AppModel {
     }
     var failure: String?
     let dictation: Dictation
-    private let speaker = Speaker()
+    let speaker: Speaker
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
     /// Held while the Mac must not fall asleep.
@@ -82,6 +82,7 @@ final class AppModel {
 
     init() {
         dictation = Dictation(isDemo: demo != nil)
+        speaker = Speaker(isDemo: demo != nil)
         defer { connectDictation() }
         if let demo {
             workspace = demo.workspace
@@ -144,6 +145,7 @@ final class AppModel {
         dictation.onStart = { [speaker] in speaker.stop() }
         speaker.onStart = { [dictation] in dictation.follow(nil) }
         dictation.onProblem = { [weak self] in self?.failure = $0 }
+        speaker.onProblem = { [weak self] in self?.failure = $0 }
         dictation.onEvent = { [weak self] event, tab in self?.terminals[tab]?.dictated(event) }
     }
 

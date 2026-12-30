@@ -43,7 +43,7 @@ struct SpeechWireTests {
     }
 
     @Test func theModelComesFromItsAuthorOnly() {
-        #expect(ModelCatalog.all.allSatisfy { ModelCatalog.mayLoad(from: $0.url) })
+        #expect((ModelCatalog.dictation + ModelCatalog.reading).allSatisfy { ModelCatalog.mayLoad(from: $0.url) })
         #expect(ModelCatalog.mayLoad(from: URL(string: "https://cas-bridge.xethub.hf.co/a")))
         for place in ["http://huggingface.co/a", "https://nothuggingface.co/a", "https://hf.co.example.com/a"] {
             #expect(!ModelCatalog.mayLoad(from: URL(string: place)))

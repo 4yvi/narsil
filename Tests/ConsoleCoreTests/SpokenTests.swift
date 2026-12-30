@@ -213,3 +213,10 @@ private func answered(_ screen: String, _ transcript: [TranscriptEntry]) -> [Str
     try Data("new".utf8).write(to: openCode.appending(path: "opencode.db-wal"))
     #expect(history.version(of: session) != version)
 }
+
+@Test func onlyRussianIsReadByGigaEdgeAndOnlyWithItsModel() {
+    #expect(ReadingVoice.male.resolved(isRussian: true, hasModel: true) == .male)
+    #expect(ReadingVoice.male.resolved(isRussian: false, hasModel: true) == .system)
+    #expect(ReadingVoice.female.resolved(isRussian: true, hasModel: false) == .system)
+    #expect(ReadingVoice.system.resolved(isRussian: true, hasModel: true) == .system)
+}
