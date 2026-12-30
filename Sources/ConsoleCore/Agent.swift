@@ -50,12 +50,18 @@ public struct HookEvent: Decodable, Equatable, Sendable {
     public let conversation: String?
     public let notificationType: String?
     public let tool: String?
+    /// The file of the conversation. OpenCode has none, and Codex may leave it out.
+    public let transcript: String?
+    /// What began the conversation: `startup`, `resume`, `clear` or `compact`.
+    public let source: String?
 
     enum CodingKeys: String, CodingKey {
         case name = "hook_event_name"
         case conversation = "session_id"
         case notificationType = "notification_type"
         case tool = "tool_name"
+        case transcript = "transcript_path"
+        case source
     }
 
     public init?(data: Data) {

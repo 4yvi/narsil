@@ -134,6 +134,8 @@ final class LinkTerminalView: LocalProcessTerminalView {
     var directory: () -> String? = { nil }
     /// A key, a paste or a click got into the input. Called before the program gets it.
     var onChange: (String) -> Void = { _ in }
+    /// Reads the agent's messages aloud; only in a tab.
+    var messageButton: MessageButton?
 
     /// Keys go to the program past anything a subclass can override, so they are watched on their way here.
     /// Nothing is held back.

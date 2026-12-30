@@ -12,7 +12,7 @@ struct Preview {
 @MainActor @Observable
 final class AppModel {
     private(set) var workspace: Workspace {
-        didSet { followDictationTarget() }
+        didSet { followTab() }
     }
     private(set) var statuses: [UUID: SessionStatus] = [:] {
         didSet {
@@ -51,16 +51,19 @@ final class AppModel {
     private var recentPages: [String: Int] = [:]
     /// The past conversation on screen in place of the tab.
     private(set) var preview: Preview? {
-        didSet { followDictationTarget() }
+        didSet { followTab() }
     }
     var failure: String?
     let dictation: Dictation
+    private let speaker = Speaker()
 
     @ObservationIgnored private var terminals: [UUID: Terminal] = [:]
     /// Held while the Mac must not fall asleep.
     @ObservationIgnored private var awake: NSObjectProtocol?
     /// The last report of the agent running in a tab.
     @ObservationIgnored private var reports: [UUID: (agent: Agent, data: Data)] = [:]
+    /// The conversation on the screen of a tab, known until the tab is closed.
+    @ObservationIgnored private var conversations: [UUID: LiveConversation] = [:]
     @ObservationIgnored private var usageAsked: [Agent: Date] = [:]
     /// Agents that did something since their limits were read. All at launch, to show them at once.
     @ObservationIgnored private var usageStale = Set(Agent.allCases)
@@ -137,6 +140,9 @@ final class AppModel {
 
     private func connectDictation() {
         dictation.words = { [weak self] in DictationText.vocabulary(folders: self?.workspace.projects.map(\.name) ?? []) }
+        // The microphone must not hear the voice that reads a message.
+        dictation.onStart = { [speaker] in speaker.stop() }
+        speaker.onStart = { [dictation] in dictation.follow(nil) }
         dictation.onProblem = { [weak self] in self?.failure = $0 }
         dictation.onEvent = { [weak self] event, tab in self?.terminals[tab]?.dictated(event) }
     }
@@ -153,6 +159,12 @@ final class AppModel {
 
     /// Another tab or a past conversation ends the dictation; its last words still go into its tab.
     private func followDictationTarget() { dictation.follow(dictationTarget) }
+
+    /// The same goes for a message being read.
+    private func followTab() {
+        followDictationTarget()
+        speaker.follow(preview == nil ? workspace.selectedSession : nil)
+    }
 
     // MARK: Projects and tabs
 
@@ -255,6 +267,7 @@ final class AppModel {
 
     func stopAll() {
         dictation.quit()
+        speaker.stop()
         terminals.values.forEach { $0.stop() }
     }
 
@@ -363,16 +376,28 @@ final class AppModel {
             exited.insert(id)
             statuses[id] = nil
         }
+        terminal.view.messageButton = MessageButton(on: terminal.view, tab: id, speaker: speaker) { [weak self] in
+            self?.conversation(in: id)
+        }
         terminals[id] = terminal
         return terminal
     }
 
+    /// OpenCode does not name its conversation before the first prompt; the tab may know it from an earlier run.
+    private func conversation(in id: UUID) -> ConversationReference? {
+        guard var reference = conversations[id]?.reference else { return nil }
+        if reference.id == nil { reference.id = workspace.sessions.first { $0.id == id }?.conversation }
+        return reference
+    }
+
     private func discard(_ id: UUID) {
+        if speaker.message?.tab == id { speaker.stop() }
         // Words still to come are not for the process that may start here next.
         dropDictation(in: id)
         terminals.removeValue(forKey: id)?.stop()
         statuses[id] = nil
         reports[id] = nil
+        conversations[id] = nil
         titles[id] = nil
         exited.remove(id)
         removeReports(id)
@@ -417,6 +442,7 @@ final class AppModel {
                       let data = try? Data(contentsOf: statusFile(session.id, agent)),
                       reports[session.id]?.data != data, let event = HookEvent(data: data) else { continue }
                 reports[session.id] = (agent, data)
+                conversations[session.id, default: LiveConversation(of: agent)].take(event, of: agent)
                 apply(event, of: agent, to: session.id)
             }
         }
@@ -459,6 +485,7 @@ final class AppModel {
         for id in Array(reports.keys) where terminals[id]?.isAtPrompt == true {
             dropDictation(in: id)
             reports[id] = nil
+            conversations[id]?.end()
             statuses[id] = nil
             removeReports(id)
             change { $0.agentEnded(in: id) }

@@ -29,6 +29,8 @@ final class Dictation {
 
     /// Set by the owner: passes on to a tab what it has to type, shows a problem, and names the words to expect.
     @ObservationIgnored var onEvent: (DictationEvent, UUID) -> Void = { _, _ in }
+    /// Before the microphone is asked for.
+    @ObservationIgnored var onStart: () -> Void = {}
     @ObservationIgnored var onProblem: (String) -> Void = { _ in }
     @ObservationIgnored var words: () -> [String] = { [] }
 
@@ -127,6 +129,7 @@ final class Dictation {
     }
 
     private func start(into tab: UUID) {
+        onStart()
         let run = state.start(into: tab)
         self.run = run
         if isDemo {

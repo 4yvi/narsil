@@ -83,6 +83,45 @@ public struct History: Sendable {
         }
     }
 
+    // MARK: The conversation of a tab
+
+    /// The conversation a tab is in, once its agent has begun to keep it. `searches`: look through all the files of
+    /// Codex when it has not told which one.
+    public func session(_ reference: ConversationReference, searches: Bool = true) -> PastSession? {
+        let id = reference.id ?? ""
+        let source: URL? = switch reference.agent {
+        case .opencode: id.isEmpty ? nil : openCode
+        case .claude: Self.reported(reference.path)
+        case .codex: Self.reported(reference.path) ?? (searches ? codexFile(id) : nil)
+        }
+        return source.map { PastSession(agent: reference.agent, id: id, title: "", date: .distantPast, source: $0) }
+    }
+
+    /// The path comes from outside: only a plain file of the right kind is opened.
+    private static func reported(_ path: String?) -> URL? {
+        guard let path, path.hasSuffix(".jsonl"),
+              let type = try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType,
+              type == .typeRegular else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
+    private func codexFile(_ id: String) -> URL? {
+        guard !id.isEmpty else { return nil }
+        return Self.newest(in: codex, deep: true) {
+            $0.lastPathComponent.hasPrefix("rollout-") && $0.lastPathComponent.hasSuffix("\(id).jsonl")
+        }.first?.0
+    }
+
+    /// Differs once something was added. SQLite writes next to its database first, into the `-wal` file.
+    public func version(of session: PastSession) -> [String] {
+        [session.source.path, session.source.path + "-wal"].map { path in
+            // Not from the URL, which remembers what it was told before.
+            let values = try? FileManager.default.attributesOfItem(atPath: path)
+            let date = (values?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
+            return "\(date) \(values?[.size] as? Int ?? 0)"
+        }
+    }
+
     // MARK: Claude Code
 
     /// The name Claude Code gives the folder of a project's conversations.

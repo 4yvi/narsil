@@ -29,6 +29,17 @@ Another program sends `narsil://tab?pid=N`, where N is the process of an agent. 
 
 `History` reads what each agent keeps and writes nothing: the JSON lines of Claude Code (`~/.claude/projects/<folder>`) and Codex (`~/.codex/sessions`), and OpenCode's SQLite database. These formats are the agents' own and may change; what is not understood is left out. Claude Code files grow to tens of megabytes, so only their start and end are read. `Transcript` turns a conversation into text with the 16 ANSI colours, stripped of control characters, which a terminal without a process shows.
 
+## Reading messages aloud
+
+- `LiveConversation` (ConsoleCore, tested): which conversation a tab is in, from the reports (`session_id`, and `transcript_path` from Claude Code and Codex). An agent run by the agent of the tab writes into the same file, so in the middle of a turn a new conversation counts only after `/clear` or a resume. An interrupted turn is not reported, so an agent quit after one and started again within a second is noticed only at its next notification, `/clear` or resume. The conversation is kept until the tab is closed. A path counts only for a plain `.jsonl` file. Without one, Codex's file is found by the id; OpenCode's database is read by the id.
+- `SpokenMessages` (ConsoleCore, tested): which row of the screen belongs to which answer. The screen shows Markdown drawn by the agent, so only letters and digits are compared. All prompts, tool calls and answers are searched for the pieces of the screen, and the heaviest chain of pieces in the order of the conversation wins. That tells an answer from a prompt or an output with the same words.
+- `SpokenText` (ConsoleCore, tested): what is said of a message.
+- `MessageFinder`: an actor that reads the end of the conversation, at most every 1.5 seconds and only when it has changed (for OpenCode its `-wal` file too), and compares it with the screen.
+- `MessageButton`: one in each terminal, with two buttons: to read the message under the mouse, and to stop the one being read. Where they would overlap only the second is shown. A click looks at the screen anew, as it may have moved since. It looks at the mouse and the screen 5 times a second, only while the mouse is over the terminal or its message is being read. Its tracking area has no `.mouseMoved`: with it macOS 26 may send clicks nobody made.
+- `Speaker`: one for the app, `AVSpeechSynthesizer`, a paragraph at a time. Dictation and reading stop each other, so that the microphone does not hear the voice.
+
+A message that is not in the file yet has no button. In OpenCode, a conversation chosen from its list is known only after the next prompt.
+
 ## Dictation
 
 Narsil records the microphone and recognises speech on the Mac with one of two engines: Apple's `SpeechAnalyzer` and `DictationTranscriber` (`SpeechTranscriber` does not know Russian), or GigaAM. `DictationEngine` (tested) chooses: Automatic takes GigaAM for Russian.
