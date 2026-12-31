@@ -4,7 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-30
+## [0.9.0] - 2026-12-31
 
 ### Added
 - A small microphone beside the agent's message under the mouse reads it aloud with a macOS voice; while it reads, the microphone is crossed out and stops it. Works with Claude Code, Codex and OpenCode; not tried live with Codex.
