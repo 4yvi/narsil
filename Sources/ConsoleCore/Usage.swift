@@ -32,7 +32,8 @@ public enum Usage {
         }
     }
 
-    /// Reads "resets Dec 24 at 6pm (Europe/Moscow)" or "resets 10:10pm (Europe/Moscow)".
+    /// Reads "resets Dec 24 at 6pm (Europe/Moscow)", "resets 10:10pm (Europe/Moscow)"
+    /// or, when the year differs, "resets Jan 7, 2027 at 6pm (Europe/Moscow)".
     static func resetDate(_ text: String, now: Date) -> Date? {
         guard let match = text.firstMatch(of: /resets (.+?) \(([^)]+)\)/),
               let zone = TimeZone(identifier: String(match.2)) else { return nil }
@@ -43,6 +44,10 @@ public enum Usage {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
         formatter.timeZone = zone
+        for format in ["MMM d, yyyy 'at' h:mma", "MMM d, yyyy 'at' ha"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: value) { return date }
+        }
         let year = calendar.component(.year, from: now)
         for format in ["MMM d 'at' h:mma", "MMM d 'at' ha"] {
             formatter.dateFormat = "yyyy " + format

@@ -15,6 +15,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ### Changed
 - ⌘T, ⌘N, ⌘O, ⌘1–9 and ⇧⌘D bring the main window forward when About or Settings is in front of it. Closing the main window closes them too.
 
+### Fixed
+- The time when Claude Code limits reset is shown again when it falls in the next year.
+
 ## [0.8.0] - 2026-12-30
 
 ### Added

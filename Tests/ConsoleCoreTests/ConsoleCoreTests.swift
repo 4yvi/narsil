@@ -110,6 +110,13 @@ import Testing
     let iso = ISO8601DateFormatter()
     #expect(limits.map { $0.resetsAt.map(iso.string) } == ["2026-12-22T19:10:00Z", "2026-12-24T15:00:00Z", "2027-01-02T15:30:00Z"])
     #expect(Usage.parse("Error: not logged in").isEmpty)
+
+    let nextYear = """
+    Current session: 0% used · 11m of 5h · resets Jan 1, 2027 at 12:20am (Europe/Moscow)
+    Current week (all models): 0% used · resets Jan 7, 2027 at 6pm (Europe/Moscow)
+    """
+    let newYearsEve = try #require(iso.date(from: "2026-12-31T16:31:00Z"))
+    #expect(Usage.parse(nextYear, now: newYearsEve).map { $0.resetsAt.map(iso.string) } == ["2026-12-31T21:20:00Z", "2027-01-07T15:00:00Z"])
 }
 
 @Test func otherAgentsHaveTheirOwnCommandsAndReports() throws {
