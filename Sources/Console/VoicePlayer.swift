@@ -7,6 +7,10 @@ final class VoicePlayer {
         var errorDescription: String? { "There is nothing to play the sound on." }
     }
 
+    /// From 0 to 1. A new engine gets it too.
+    var volume: Float {
+        didSet { engine?.mainMixerNode.outputVolume = volume }
+    }
     private let format: AVAudioFormat
     /// Everything has been heard, or it cannot be played any more. Not called after `stop`.
     private let onEnd: (Error?) -> Void
@@ -20,8 +24,9 @@ final class VoicePlayer {
     private var isComplete = false
     private var isStopped = false
 
-    init(sampleRate: Double, onEnd: @escaping (Error?) -> Void) {
+    init(sampleRate: Double, volume: Float, onEnd: @escaping (Error?) -> Void) {
         format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+        self.volume = volume
         self.onEnd = onEnd
     }
 
@@ -56,6 +61,7 @@ final class VoicePlayer {
         node = AVAudioPlayerNode()
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
+        engine.mainMixerNode.outputVolume = volume
         self.engine = engine
         let run = run
         // Only passed on from there: ending the engine while it waits for its observer could lock up.

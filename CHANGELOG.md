@@ -4,6 +4,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- The volume of reading, in the settings. GigaEdge follows it at once, a voice of macOS from the next paragraph on.
+- A button under each finished message of the agent copies it as it was written, in Markdown.
+
+### Changed
+- The button that reads a message aloud stands under the message, always visible once the end of the message is on screen. The microphone at the right edge is gone, and so is the crossed out one in the corner.
+
 ## [0.9.0] - 2026-12-31
 
 ### Added

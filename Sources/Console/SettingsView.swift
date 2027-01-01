@@ -123,7 +123,7 @@ private struct ReadingPage: View {
     @Bindable var speaker: Speaker
 
     var body: some View {
-        PageTitle("Reading", note: "The small microphone beside a message of the agent reads it aloud, on this Mac.")
+        PageTitle("Reading", note: "The speaker under a message of the agent reads it aloud, on this Mac.")
         SettingsRows {
             if speaker.hasVoices {
                 SettingsRow("Voice", note: "GigaEdge by Sber reads Russian. Everything else is read by macOS.") {
@@ -135,7 +135,14 @@ private struct ReadingPage: View {
             SettingsRow("Speed", note: "From the next message on.") {
                 Segments(name: "Speed", choices: ReadingSpeed.allCases, selection: $speaker.speed) { $0.name }
             }
-            SettingsRow("Listen", note: "A sentence with the voice and the speed chosen here.") {
+            SettingsRow("Volume", note: "GigaEdge follows at once, a voice of macOS from the next paragraph on.") {
+                Slider(value: $speaker.volume, in: 0...1) { Text("Volume") }
+                    .labelsHidden()
+                    .frame(width: 150)
+                    .accessibilityValue(volume)
+                Text(volume).monospacedDigit().frame(width: 42, alignment: .trailing).accessibilityHidden(true)
+            }
+            SettingsRow("Listen", note: "A sentence with the voice, the speed and the volume chosen here.") {
                 SettingsButton(speaker.isReadingSample ? "Stop" : "Play") {
                     if speaker.isReadingSample { speaker.stopSample() } else { speaker.readSample() }
                 }
@@ -148,6 +155,8 @@ private struct ReadingPage: View {
             Text(problem).foregroundStyle(.orange).textSelection(.enabled).padding(.top, 10)
         }
     }
+
+    private var volume: String { "\(Int((speaker.volume * 100).rounded()))%" }
 
     private var modelNote: String {
         let size = ModelCatalog.reading.size

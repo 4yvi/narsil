@@ -26,9 +26,16 @@ final class Speaker: NSObject {
     /// Whether there is another voice than that of macOS to choose.
     let hasVoices: Bool
     private var chosenVoice = UserDefaults.standard.string(forKey: "readingVoice").flatMap(ReadingVoice.init) ?? .system
-    /// Remembered between launches, like the voice. Both count from the next reading on.
+    /// Remembered between launches, like the voice. These two count from the next reading on.
     var speed = ReadingSpeed(rawValue: UserDefaults.standard.double(forKey: "readingRate")) ?? .usual {
         didSet { UserDefaults.standard.set(speed.rawValue, forKey: "readingRate") }
+    }
+    /// From 0 to 1, of the volume of the Mac. GigaEdge follows at once, macOS from the next paragraph on.
+    var volume = min(max(UserDefaults.standard.object(forKey: "readingVolume") as? Double ?? 1, 0), 1) {
+        didSet {
+            UserDefaults.standard.set(volume, forKey: "readingVolume")
+            player?.volume = Float(volume)
+        }
     }
 
     /// How long GigaEdge may take to the first sound; usually it is less than a second.
@@ -40,7 +47,9 @@ final class Speaker: NSObject {
         return synthesizer
     }()
     @ObservationIgnored private var start: Task<Void, Never>?
-    @ObservationIgnored private var last: AVSpeechUtterance?
+    /// The paragraph macOS reads now, and those after it.
+    @ObservationIgnored private var utterance: AVSpeechUtterance?
+    @ObservationIgnored private var rest: ArraySlice<String> = []
     @ObservationIgnored private var process: VoiceProcess?
     /// From the first sound of GigaEdge on.
     @ObservationIgnored private var player: VoicePlayer?
@@ -112,7 +121,7 @@ final class Speaker: NSObject {
         start?.cancel()
         guard message != nil else { return }
         message = nil
-        last = nil
+        utterance = nil
         synthesizer.stopSpeaking(at: .immediate)
         endGiga()
     }
@@ -131,13 +140,19 @@ final class Speaker: NSObject {
     // MARK: macOS
 
     private func speak(_ paragraphs: [String], by voice: AVSpeechSynthesisVoice?) {
-        let utterances = paragraphs.map(AVSpeechUtterance.init)
-        last = utterances.last
-        for utterance in utterances {
-            utterance.voice = voice
-            utterance.rate = speed.systemRate
-            synthesizer.speak(utterance)
-        }
+        rest = paragraphs[...]
+        speakNext(by: voice, at: speed.systemRate)
+    }
+
+    /// One at a time: an utterance keeps the volume it was given to the synthesizer with.
+    private func speakNext(by voice: AVSpeechSynthesisVoice?, at rate: Float) {
+        guard let paragraph = rest.popFirst() else { return stop() }
+        let utterance = AVSpeechUtterance(string: paragraph)
+        utterance.voice = voice
+        utterance.rate = rate
+        utterance.volume = Float(volume)
+        self.utterance = utterance
+        synthesizer.speak(utterance)
     }
 
     // MARK: GigaEdge
@@ -161,7 +176,7 @@ final class Speaker: NSObject {
         guard process === self.process else { return }
         switch news {
         case .sound(let samples):
-            let player = player ?? VoicePlayer(sampleRate: VoiceProcess.sampleRate) { [weak self] in self?.heard($0) }
+            let player = player ?? VoicePlayer(sampleRate: VoiceProcess.sampleRate, volume: Float(volume)) { [weak self] in self?.heard($0) }
             self.player = player
             problem = nil
             do { try player.play(samples) } catch { heard(error) }
@@ -219,21 +234,20 @@ final class Speaker: NSObject {
 
 extension Speaker: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        ended(utterance)
+        ended(utterance) { $0.speakNext(by: $1.voice, at: $1.rate) }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        ended(utterance)
+        ended(utterance) { speaker, _ in speaker.stop() }
     }
 
-    /// Only the last paragraph of the message being read counts: an earlier message still tells of its end.
-    private nonisolated func ended(_ utterance: AVSpeechUtterance) {
+    /// Only the paragraph being read counts: an earlier message still tells of its end.
+    private nonisolated func ended(_ utterance: AVSpeechUtterance,
+                                   then next: @escaping @MainActor (Speaker, AVSpeechUtterance) -> Void) {
         nonisolated(unsafe) let utterance = utterance
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                guard utterance === self.last else { return }
-                self.message = nil
-                self.last = nil
+                if utterance === self.utterance { next(self, utterance) }
             }
         }
     }

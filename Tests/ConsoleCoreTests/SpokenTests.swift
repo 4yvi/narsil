@@ -140,6 +140,91 @@ private func answered(_ screen: String, _ transcript: [TranscriptEntry]) -> [Str
     #expect(found == rows(screen).indices.map { (1...9).contains($0) ? answer : nil })
 }
 
+/// The places as `row:column:number`.
+private func places(_ screen: String, _ answers: String...) -> [String] {
+    SpokenMessages([.prompt("Расскажи про переезд")] + answers.map(TranscriptEntry.answer)).places(on: rows(screen))
+        .map { "\($0.rows.upperBound):\($0.column):\($0.number)" }
+}
+
+@Test func placeIsUnderTheWholeMessage() throws {
+    let lines = rows(claudeScreen)
+    let found = SpokenMessages([.prompt("Reply with this:\n-----\n\(answer)\n-----"), .answer(answer)]).places(on: lines)
+    let place = try #require(found.first)
+    #expect(found.count == 1 && place.text == answer && place.column == 2)
+    #expect(place.rows.lowerBound == lines.firstIndex { $0.hasPrefix("⏺") })
+    #expect(place.rows.upperBound == lines.lastIndex { $0.hasSuffix("Готово.") }! + 1)
+    // The screen ends at an empty row between paragraphs, or right at the last one.
+    for end in lines.indices where place.rows.contains(end) && end < place.rows.upperBound {
+        #expect(SpokenMessages([.answer(answer)]).places(on: Array(lines[place.rows.lowerBound...end])).isEmpty)
+    }
+}
+
+@Test func equalMessagesAreToldApart() {
+    #expect(places("⏺ Готово.\n\n⏺ Готово.\n\n❯ ", "Готово.", "Готово.") == ["1:2:0", "3:2:1"])
+    // Perhaps the end of a longer message above the screen.
+    #expect(places("  Готово.\n\n❯ ", "Сначала собираем коробки. Готово.", "Готово.") == [])
+}
+
+@Test func placeAfterAnEndWithoutLetters() {
+    let start = "Сначала собираем коробки"
+    #expect(places("⏺ \(start) ✅\n\n❯ ", "\(start) ✅") == ["1:2:0"])
+    #expect(places("⏺ \(start)\n\n  ✅ 🎉\n\n❯ ", "\(start)\n\n✅ 🎉") == ["3:2:0"])
+    #expect(places("⏺ \(start)\n\n  ---\n\n❯ ", "\(start)\n\n---") == ["3:2:0"])
+    // Not there yet.
+    for end in ["✅", "---", "https://example.com/a"] { #expect(places("⏺ \(start)\n\n❯ ", "\(start)\n\n\(end)") == []) }
+}
+
+@Test func placeAfterAnAddress() {
+    let start = "Список коробок лежит здесь:"
+    let address = "https://example.com/moving/boxes"
+    #expect(places("⏺ \(start)\n\n  \(address)\n\n❯ ", "\(start)\n\n\(address)") == ["3:2:0"])
+    #expect(places("⏺ \(start) https://example.com/mov\n  ing/boxes\n\n❯ ", "\(start) \(address)") == ["2:2:0"])
+    #expect(places("⏺ \(start) https://example.com/mov\n  ing/boxes для всех.\n\n❯ ", "\(start) \(address) для всех.") == ["2:2:0"])
+    // Cut off by the edge of the screen.
+    #expect(places("⏺ \(start) https://example.com/mov\n", "\(start) \(address)") == [])
+    // With the target of a link and without it.
+    for shown in ["", " (\(address))"] {
+        #expect(places("⏺ Смотри список коробок\(shown)\n\n❯ ", "Смотри [список коробок](\(address))") == ["1:2:0"])
+    }
+}
+
+@Test func placeUnderATable() {
+    let table = "Вот что и куда едет:\n\n| Вещь | Куда | Штук |\n|---|---|---|\n| Посуда | На кухню, в верхний шкаф | 40 |"
+    let screen = """
+        ⏺ Вот что и куда едет:
+
+          ┌────────┬───────────────┬──────┐
+          │ Вещь   │ Куда          │ Штук │
+          ├────────┼───────────────┼──────┤
+          │ Посуда │ На кухню, в   │ 40   │
+          │        │ верхний шкаф  │      │
+          └────────┴───────────────┴──────┘
+
+        ❯
+        """
+    #expect(places(screen, table) == ["8:2:0"])
+    #expect(places(screen, table + "\n| Книги | В кабинет | 7 |") == [])
+}
+
+@Test func placeBesideASidePanel() {
+    let gap = String(repeating: " ", count: 40)
+    let screen = """
+      ┃  Расскажи про переезд
+
+         Сначала собираем коробки, потом машина.\(gap)Context
+                                                \(gap)18,238 tokens
+         ▣  Build · some-model
+    """
+    #expect(places(screen, "Сначала собираем коробки, потом машина.") == ["3:5:0"])
+}
+
+@Test func placeIsNeverInTheInput() {
+    let text = "Сначала собираем коробки"
+    for input in ["  ┃\n  ┃  Build", "╭────────╮\n│        │\n╰────────╯", "────────\n❯\n────────"] {
+        #expect(places("   \(text)\n\(input)\n", text) == [])
+    }
+}
+
 @Test func screenWithoutMessages() {
     let screen = "~/shop % ls\nREADME.md   src\n\n~/shop % git status --short"
     #expect(answered(screen, [.prompt("hi"), .answer("Hello! What shall we do today?")]) == [nil, nil, nil, nil])

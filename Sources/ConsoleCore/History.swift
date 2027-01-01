@@ -75,11 +75,12 @@ public struct History: Sendable {
         return Array(all.sorted { $0.date > $1.date }.prefix(limit))
     }
 
-    public func transcript(of session: PastSession) -> [TranscriptEntry] {
+    /// `isFinished` leaves out the text OpenCode is still writing. The others keep only what is complete.
+    public func transcript(of session: PastSession, isFinished: Bool = false) -> [TranscriptEntry] {
         switch session.agent {
         case .claude: claudeTranscript(session.source)
         case .codex: codexTranscript(session.source)
-        case .opencode: openCodeTranscript(session.id)
+        case .opencode: openCodeTranscript(session.id, isFinished: isFinished)
         }
     }
 
@@ -296,9 +297,10 @@ public struct History: Sendable {
         }
     }
 
-    private func openCodeTranscript(_ id: String) -> [TranscriptEntry] {
+    private func openCodeTranscript(_ id: String, isFinished: Bool) -> [TranscriptEntry] {
         let rows = query("""
-            SELECT m.type, m.data, p.data FROM
+            SELECT m.type, m.data, p.data, json_extract(m.data, '$.time.completed') IS NULL
+              AND p.ordinal = (SELECT max(ordinal) FROM session_part WHERE message_id = m.id) FROM
               (SELECT * FROM session_message WHERE session_id = ?1 ORDER BY seq DESC LIMIT 400) m
             LEFT JOIN session_part p ON p.message_id = m.id ORDER BY m.seq, p.ordinal
             """, id)
@@ -314,6 +316,7 @@ public struct History: Sendable {
             } else if row[0] == "assistant" {
                 let part = object(row[2])
                 if part["type"] as? String == "text", let text = part["text"] as? String {
+                    if isFinished, row[3] == "1" { continue }
                     Self.add(.answer(text), text, to: &entries)
                 } else if part["type"] as? String == "tool" {
                     let state = part["state"] as? [String: Any]

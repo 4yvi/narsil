@@ -109,6 +109,8 @@ private func write(_ records: [[String: Any]], to url: URL) throws {
     #expect(history.transcript(of: try #require(sessions.first)) == [
         .prompt("redo it"), .action(name: "read", detail: "a.css", result: "ok"), .answer("Redone.")
     ])
+    // The message has no time of completion yet.
+    #expect(history.transcript(of: try #require(sessions.first), isFinished: true).count == 2)
 }
 
 @Test func outputCannotDriveTheTerminal() {

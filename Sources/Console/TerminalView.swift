@@ -134,8 +134,16 @@ final class LinkTerminalView: LocalProcessTerminalView {
     var directory: () -> String? = { nil }
     /// A key, a paste or a click got into the input. Called before the program gets it.
     var onChange: (String) -> Void = { _ in }
-    /// Reads the agent's messages aloud; only in a tab.
+    /// Reads and copies the agent's messages; only in a tab.
     var messageButton: MessageButton?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        messageButton?.windowChanged()
+    }
+
+    override func rangeChanged(source: SwiftTerm.TerminalView, startY: Int, endY: Int) { messageButton?.screenChanged() }
+    override func scrolled(source: SwiftTerm.TerminalView, position: Double) { messageButton?.screenChanged() }
 
     /// Keys go to the program past anything a subclass can override, so they are watched on their way here.
     /// Nothing is held back.
