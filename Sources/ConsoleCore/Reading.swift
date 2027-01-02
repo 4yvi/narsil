@@ -9,6 +9,16 @@ public enum ReadingVoice: String, CaseIterable, Sendable {
 
     /// The one to use. GigaEdge knows only Russian, and nothing before its model is there.
     public func resolved(isRussian: Bool, hasModel: Bool) -> ReadingVoice { isRussian && hasModel ? self : .system }
+
+    /// How much louder to make it, in dB: GigaEdge speaks far more quietly than macOS. Found by the loudness of the speech
+    /// of Milena, which both of its voices come within about 1 dB of.
+    public var gain: Float {
+        switch self {
+        case .system: 0
+        case .female: 10
+        case .male: 14
+        }
+    }
 }
 
 /// How many times faster than usual.

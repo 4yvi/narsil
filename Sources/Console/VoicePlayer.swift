@@ -7,10 +7,15 @@ final class VoicePlayer {
         var errorDescription: String? { "There is nothing to play the sound on." }
     }
 
+    /// The limiter stops at full scale, and the conversion to the rate of the device goes up to 0.1 dB over it.
+    private static let headroom: Float = 0.97
+
     /// From 0 to 1. A new engine gets it too.
     var volume: Float {
-        didSet { engine?.mainMixerNode.outputVolume = volume }
+        didSet { engine?.mainMixerNode.outputVolume = volume * Self.headroom }
     }
+    /// In dB, before the limiter.
+    private let gain: Float
     private let format: AVAudioFormat
     /// Everything has been heard, or it cannot be played any more. Not called after `stop`.
     private let onEnd: (Error?) -> Void
@@ -24,8 +29,9 @@ final class VoicePlayer {
     private var isComplete = false
     private var isStopped = false
 
-    init(sampleRate: Double, volume: Float, onEnd: @escaping (Error?) -> Void) {
+    init(sampleRate: Double, gain: Float, volume: Float, onEnd: @escaping (Error?) -> Void) {
         format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+        self.gain = gain
         self.volume = volume
         self.onEnd = onEnd
     }
@@ -60,8 +66,14 @@ final class VoicePlayer {
         guard engine.outputNode.outputFormat(forBus: 0).sampleRate > 0 else { throw NoOutput() }
         node = AVAudioPlayerNode()
         engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
-        engine.mainMixerNode.outputVolume = volume
+        let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+            componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
+            componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+        engine.attach(limiter)
+        engine.connect(node, to: limiter, format: format)
+        engine.connect(limiter, to: engine.mainMixerNode, format: format)
+        AudioUnitSetParameter(limiter.audioUnit, kLimiterParam_PreGain, kAudioUnitScope_Global, 0, gain, 0)
+        engine.mainMixerNode.outputVolume = volume * Self.headroom
         self.engine = engine
         let run = run
         // Only passed on from there: ending the engine while it waits for its observer could lock up.

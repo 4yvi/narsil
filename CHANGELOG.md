@@ -10,6 +10,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Changed
 - The button that reads a message aloud stands under the message, always visible once the end of the message is on screen. The microphone at the right edge is gone, and so is the crossed out one in the corner.
+- The voices of GigaEdge are about as loud as those of macOS: 10 dB louder than before the female one, 14 dB the male one, with a limiter against distortion.
 
 ## [0.9.0] - 2026-12-31
 

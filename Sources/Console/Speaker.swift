@@ -162,7 +162,7 @@ final class Speaker: NSObject {
         let process: VoiceProcess
         do {
             process = try VoiceProcess(paragraphs, model: ModelDownloader.file(of: model.files[0]), voice: voice, speed: speed) {
-                [weak self] in self?.take($1, from: $0, instead: instead)
+                [weak self] in self?.take($1, from: $0, gain: voice.gain, instead: instead)
             }
         } catch {
             return giveUp(error.localizedDescription, instead: instead)
@@ -172,11 +172,13 @@ final class Speaker: NSObject {
         if !Task.isCancelled, process === self.process, player == nil { giveUp("it did not start in time", instead: instead) }
     }
 
-    private func take(_ news: VoiceProcess.News, from process: VoiceProcess, instead: () -> Void) {
+    private func take(_ news: VoiceProcess.News, from process: VoiceProcess, gain: Float, instead: () -> Void) {
         guard process === self.process else { return }
         switch news {
         case .sound(let samples):
-            let player = player ?? VoicePlayer(sampleRate: VoiceProcess.sampleRate, volume: Float(volume)) { [weak self] in self?.heard($0) }
+            let player = player ?? VoicePlayer(sampleRate: VoiceProcess.sampleRate, gain: gain, volume: Float(volume)) {
+                [weak self] in self?.heard($0)
+            }
             self.player = player
             problem = nil
             do { try player.play(samples) } catch { heard(error) }
