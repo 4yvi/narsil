@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-02
+
 ### Added
 - The volume of reading, in the settings. GigaEdge follows it at once, a voice of macOS from the next paragraph on.
 - A button under each finished message of the agent copies it as it was written, in Markdown.
